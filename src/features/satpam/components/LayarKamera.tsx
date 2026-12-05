@@ -1,0 +1,194 @@
+import { useEffect, useRef, useState } from 'react'
+import { X } from '@phosphor-icons/react'
+import { DiagramRadius } from '../../../components/ui/DiagramRadius'
+import { ambilFotoBercap, bukaKamera, tutupKamera } from '../../../lib/kamera'
+import { jarakMeter, pantauPosisi, type Posisi } from '../../../lib/geo'
+import { formatJamDetik, formatTanggalCap, waktuServerSekarang } from '../../../lib/waktu'
+import type { StatusSaya } from '../../../types/database'
+
+export interface HasilJepret {
+  blob: Blob
+  dataUrl: string
+  posisi: Posisi
+  jarak: number
+}
+
+type Lokasi = NonNullable<StatusSaya['lokasi']>
+
+/**
+ * Layar kamera sebelum jepret (latar biru dinas, sama dengan TinjauFoto).
+ * Kamera & GPS dibuka bersamaan; tombol jepret aktif setelah akurasi cukup dan
+ * (kecuali mode 'tandai') posisi di dalam radius. Validasi yang sah tetap di server.
+ */
+export function LayarKamera(props: {
+  jenis: 'datang' | 'pulang'
+  nama: string
+  lokasi: Lokasi
+  onBatal: () => void
+  onJepret: (hasil: HasilJepret) => void
+}) {
+  const { lokasi } = props
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [percobaan, setPercobaan] = useState(0)
+  const [videoSiap, setVideoSiap] = useState(false)
+  const [errorKamera, setErrorKamera] = useState<string | null>(null)
+  const [posisi, setPosisi] = useState<Posisi | null>(null)
+  const [errorGps, setErrorGps] = useState<string | null>(null)
+  const [memotret, setMemotret] = useState(false)
+
+  // Kamera. Dibuka lewat setTimeout supaya pasang-copot ganda StrictMode tidak membuka dua stream.
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    let batal = false
+    let stream: MediaStream | null = null
+    setVideoSiap(false)
+    setErrorKamera(null)
+    const t = setTimeout(() => {
+      bukaKamera(video)
+        .then((s) => {
+          if (batal) return tutupKamera(s)
+          stream = s
+          setVideoSiap(true)
+        })
+        .catch((e: Error) => !batal && setErrorKamera(e.message))
+    }, 0)
+    return () => {
+      batal = true
+      clearTimeout(t)
+      tutupKamera(stream)
+      video.srcObject = null
+    }
+  }, [percobaan])
+
+  // GPS
+  useEffect(() => {
+    return pantauPosisi(
+      (p) => {
+        setPosisi(p)
+        setErrorGps(null)
+      },
+      (e) => setErrorGps(e.message),
+    )
+  }, [])
+
+  const jarak = posisi ? jarakMeter(posisi.lat, posisi.lng, lokasi.latitude, lokasi.longitude) : null
+  const akurat = posisi != null && posisi.akurasi <= lokasi.akurasi_maks_meter
+  const dalam = jarak != null && jarak <= lokasi.radius_meter
+  const bolehJepret = videoSiap && akurat && (dalam || lokasi.mode_luar_radius === 'tandai') && !memotret
+
+  let judul: string
+  let rincian: string
+  let warnaJudul: string
+  if (!posisi) {
+    judul = errorGps ? 'Lokasi belum terbaca' : 'Mencari sinyal GPS…'
+    rincian = errorGps ?? 'Pastikan GPS HP menyala'
+    warnaJudul = errorGps ? 'text-[#ff9aa1]' : 'text-white'
+  } else if (!akurat) {
+    judul = 'Sinyal GPS belum akurat'
+    rincian = `Akurasi ±${Math.round(posisi.akurasi)} m, tunggu sampai ±${lokasi.akurasi_maks_meter} m atau pindah ke area terbuka`
+    warnaJudul = 'text-[#f2c06b]'
+  } else if (!dalam) {
+    judul = 'Di luar area kantor'
+    rincian =
+      lokasi.mode_luar_radius === 'tandai'
+        ? `${Math.round(jarak!)} m dari titik kantor, absen tetap dicatat dengan tanda`
+        : `${Math.round(jarak!)} m dari titik kantor, batas ${lokasi.radius_meter} m`
+    warnaJudul = lokasi.mode_luar_radius === 'tandai' ? 'text-[#f2c06b]' : 'text-[#ff9aa1]'
+  } else {
+    judul = 'Di dalam area kantor'
+    rincian = `${Math.round(jarak!)} m dari titik kantor, akurasi GPS ±${Math.round(posisi.akurasi)} m`
+    warnaJudul = 'text-[#5fd39a]'
+  }
+
+  async function jepret() {
+    const video = videoRef.current
+    if (!video || !posisi || jarak == null) return
+    setMemotret(true)
+    try {
+      const sekarang = waktuServerSekarang()
+      const hasil = await ambilFotoBercap(video, {
+        nama: props.nama,
+        jenis: props.jenis === 'datang' ? 'DATANG' : 'PULANG',
+        tanggal: formatTanggalCap(sekarang),
+        jam: formatJamDetik(sekarang),
+        lat: posisi.lat,
+        lng: posisi.lng,
+        akurasi: posisi.akurasi,
+        jarak,
+        lokasi: lokasi.nama,
+      })
+      props.onJepret({ ...hasil, posisi, jarak })
+    } catch (e) {
+      setErrorKamera((e as Error).message)
+      setMemotret(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto flex h-dvh max-w-md flex-col bg-dinas">
+      <header className="flex items-center justify-between px-4 py-3 text-white">
+        <button onClick={props.onBatal} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[15px] text-white/80">
+          <X size={18} weight="bold" /> Batal
+        </button>
+        <h1 className="text-[15px] font-semibold">Absen {props.jenis === 'datang' ? 'Datang' : 'Pulang'}</h1>
+        <span className="w-[70px]" aria-hidden="true" />
+      </header>
+
+      <div className="relative mx-4 min-h-[240px] flex-1 overflow-hidden rounded-[22px] bg-black/25">
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          className="size-full scale-x-[-1] object-cover"
+          aria-label="Pratinjau kamera depan"
+        />
+        {!videoSiap && (
+          <div className="absolute inset-0 grid place-items-center p-6 text-center">
+            {errorKamera ? (
+              <div>
+                <p className="text-[15px] font-medium text-white">{errorKamera}</p>
+                <button
+                  onClick={() => setPercobaan((n) => n + 1)}
+                  className="mt-4 h-11 rounded-xl bg-white px-5 text-[15px] font-semibold text-dinas"
+                >
+                  Coba lagi
+                </button>
+              </div>
+            ) : (
+              <p className="text-[15px] text-white/60">Membuka kamera…</p>
+            )}
+          </div>
+        )}
+        {videoSiap && errorKamera && (
+          <p role="alert" className="absolute inset-x-3 top-3 rounded-xl bg-bahaya-muda px-4 py-2.5 text-[14px] font-medium text-bahaya">
+            {errorKamera}
+          </p>
+        )}
+      </div>
+
+      <div className="mx-4 mt-4 flex items-center gap-3.5 rounded-2xl bg-white/[0.07] p-3 ring-1 ring-white/10" aria-live="polite">
+        <span className="shrink-0">
+          {jarak != null ? (
+            <DiagramRadius jarak={jarak} radius={lokasi.radius_meter} ukuran={52} />
+          ) : (
+            <span className="block size-[52px] rounded-full bg-white/10" aria-hidden="true" />
+          )}
+        </span>
+        <div className="min-w-0">
+          <p className={`text-[15px] font-semibold ${warnaJudul}`}>{judul}</p>
+          <p className="angka text-[13px] text-white/60">{rincian}</p>
+        </div>
+      </div>
+
+      <div className="flex justify-center pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <button
+          onClick={jepret}
+          disabled={!bolehJepret}
+          aria-label="Ambil foto"
+          className="size-[76px] rounded-full bg-white ring-4 ring-kuningan ring-offset-4 ring-offset-dinas transition-transform active:scale-95 disabled:opacity-35 motion-reduce:transition-none"
+        />
+      </div>
+    </div>
+  )
+}

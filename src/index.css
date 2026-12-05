@@ -1,0 +1,55 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+/*
+  Token desain "Kartu Dinas"
+  Biru dinas dari lingkungan instansi, kuningan dari emblem seragam.
+  Kuningan hanya aksen kecil (cahaya kartu dinas, ikon di tombol absen) — jangan dipakai untuk bidang besar.
+*/
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-dinas: #16233f;        /* biru dinas: teks judul, tombol utama, sidebar */
+  --color-dinas-2: #24365c;      /* biru dinas lebih terang: hover */
+  --color-kuningan: #b8862b;     /* aksen emblem */
+  --color-kertas: #f5f6f8;       /* latar halaman */
+  --color-garis: #e9ecf1;        /* border & pemisah */
+
+  --shadow-halus: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px rgb(16 24 40 / 0.03);
+  --color-tinta: #1b2230;        /* teks utama */
+  --color-redup: #5b6475;        /* teks sekunder */
+
+  --color-aman: #1e7b4f;         /* tepat waktu / di dalam area */
+  --color-aman-muda: #e6f2ec;
+  --color-awas: #a86200;         /* terlambat / pulang cepat */
+  --color-awas-muda: #fbf0df;
+  --color-bahaya: #b42630;       /* tidak hadir / di luar area */
+  --color-bahaya-muda: #f9e5e6;
+  --color-netral-muda: #eceef2;  /* sedang bertugas */
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-kertas font-sans text-tinta antialiased;
+}
+
+.angka {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-kuningan);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

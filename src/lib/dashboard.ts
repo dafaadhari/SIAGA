@@ -1,0 +1,90 @@
+import { supabase } from './supabase'
+import { ambilLaporan } from './laporan'
+import { geserTanggal, jadwalTerakhirDibuka, shiftBerjalan, type Jadwal } from './jadwal'
+import { sinkronWaktuServer, tanggalWib, waktuServerSekarang } from './waktu'
+import type { LaporanRow, Lokasi, Shift } from '../types/database'
+
+export interface DataDashboard {
+  shifts: Shift[]
+  lokasi: Lokasi | null
+  rows: LaporanRow[] // hari dinas kemarin & hari ini, disaring per shift di kelompokkanPerShift()
+}
+
+/** Ambil semua yang dibutuhkan dashboard "Hari ini" sekaligus menyinkronkan jam tampilan dengan server */
+export async function ambilDataDashboard(): Promise<DataDashboard> {
+  const sinkron = supabase.rpc('status_saya').then(({ data }) => {
+    if (data?.waktu_server) sinkronWaktuServer(data.waktu_server)
+  })
+  const hari = tanggalWib(waktuServerSekarang())
+  const [rShift, rLokasi, rows] = await Promise.all([
+    supabase.from('shifts').select('*').eq('aktif', true).order('jam_mulai'),
+    supabase.from('lokasi').select('*').eq('aktif', true).order('id').limit(1).maybeSingle(),
+    ambilLaporan({ dari: geserTanggal(hari, -1), sampai: hari }),
+    sinkron,
+  ])
+  if (rShift.error) throw new Error(rShift.error.message)
+  if (rLokasi.error) throw new Error(rLokasi.error.message)
+  return { shifts: (rShift.data ?? []) as Shift[], lokasi: (rLokasi.data as Lokasi) ?? null, rows }
+}
+
+export interface KelompokDashboard {
+  shift: Shift
+  jadwal: Jadwal
+  berjalan: boolean
+  rows: LaporanRow[]
+}
+
+/**
+ * Hari dinas yang relevan per shift = hari dinas terbaru yang jendela absennya sudah dibuka.
+ * Jadi pukul 08.00 tampil Shift Pagi hari ini DAN Shift Malam yang mulai kemarin (kelompok sendiri).
+ */
+export function kelompokkanPerShift(data: DataDashboard, sekarang: Date): KelompokDashboard[] {
+  const hasil: KelompokDashboard[] = []
+  for (const shift of data.shifts) {
+    const jadwal = jadwalTerakhirDibuka(shift, sekarang)
+    if (!jadwal) continue
+    const rows = data.rows
+      .filter((r) => r.shift_id === shift.id && r.tanggal_dinas === jadwal.tanggal)
+      .sort((a, b) => {
+        if (a.jam_datang && b.jam_datang) return a.jam_datang.localeCompare(b.jam_datang)
+        if (a.jam_datang !== b.jam_datang) return a.jam_datang ? -1 : 1
+        return a.nama.localeCompare(b.nama)
+      })
+    hasil.push({ shift, jadwal, berjalan: jadwal.mulai <= sekarang && sekarang < jadwal.selesai, rows })
+  }
+  // Shift yang sedang berjalan di atas, sisanya dari yang paling baru mulai
+  return hasil.sort((a, b) => Number(b.berjalan) - Number(a.berjalan) || b.jadwal.mulai.getTime() - a.jadwal.mulai.getTime())
+}
+
+/** Empat angka panel ringkasan. Belum ada roster, jadi "belum hadir" sengaja tidak dihitung. */
+export function hitungRingkasan(rows: LaporanRow[]) {
+  return {
+    sedangBertugas: rows.filter((r) => r.status_kehadiran === 'sedang_bertugas').length,
+    sudahDatang: rows.filter((r) => r.jam_datang).length,
+    terlambat: rows.filter((r) => r.status_datang === 'terlambat').length,
+    tidakAbsenPulang: rows.filter((r) => r.status_kehadiran === 'tidak_absen_pulang').length,
+  }
+}
+
+export { shiftBerjalan }
+
+/**
+ * Pantau perubahan tabel absensi secara langsung (Realtime).
+ * Butuh tabel absensi terdaftar di publication supabase_realtime (lihat migration realtime).
+ * Mengembalikan fungsi untuk berhenti.
+ */
+export function pantauAbsensi(onUbah: () => void, onStatus?: (tersambung: boolean) => void): () => void {
+  let tunda: ReturnType<typeof setTimeout> | undefined
+  const kanal = supabase
+    .channel('absensi-dashboard')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'absensi' }, () => {
+      // beberapa perubahan beruntun (mis. seed) cukup dimuat ulang sekali
+      clearTimeout(tunda)
+      tunda = setTimeout(onUbah, 400)
+    })
+    .subscribe((status) => onStatus?.(status === 'SUBSCRIBED'))
+  return () => {
+    clearTimeout(tunda)
+    supabase.removeChannel(kanal)
+  }
+}

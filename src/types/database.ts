@@ -1,0 +1,100 @@
+// Tipe ditulis tangan sesuai supabase/migrations/20261203000000_init.sql.
+// Bisa diganti hasil generate: `npx supabase gen types typescript --project-id <id>`
+
+export type Role = 'satpam' | 'admin'
+export type StatusDatang = 'tepat_waktu' | 'terlambat'
+export type StatusPulang = 'tepat_waktu' | 'pulang_cepat'
+export type StatusKehadiran = 'tidak_hadir' | 'tidak_absen_pulang' | 'sedang_bertugas' | 'selesai'
+export type JenisAbsen = 'datang' | 'pulang'
+
+export interface Shift {
+  id: number
+  nama: string
+  jam_mulai: string // 'HH:MM:SS'
+  jam_selesai: string
+  lintas_hari: boolean
+  toleransi_menit: number
+  buka_sebelum_menit: number
+  tutup_setelah_menit: number
+  aktif: boolean
+}
+
+export interface Lokasi {
+  id: number
+  nama: string
+  latitude: number
+  longitude: number
+  radius_meter: number
+  akurasi_maks_meter: number
+  mode_luar_radius: 'tolak' | 'tandai'
+  zona_waktu: string
+  aktif: boolean
+}
+
+export interface Profile {
+  id: string
+  nama: string
+  nip: string | null
+  username: string
+  role: Role
+  shift_id: number | null
+  lokasi_id: number | null
+  no_hp: string | null
+  aktif: boolean
+}
+
+export interface Absensi {
+  id: string
+  user_id: string
+  shift_id: number
+  lokasi_id: number | null
+  tanggal_dinas: string // 'YYYY-MM-DD'
+  jadwal_mulai: string // ISO
+  jadwal_selesai: string
+  jam_datang: string | null
+  foto_datang: string | null
+  lat_datang: number | null
+  lng_datang: number | null
+  akurasi_datang: number | null
+  jarak_datang: number | null
+  luar_radius_datang: boolean
+  jam_pulang: string | null
+  foto_pulang: string | null
+  lat_pulang: number | null
+  lng_pulang: number | null
+  akurasi_pulang: number | null
+  jarak_pulang: number | null
+  luar_radius_pulang: boolean
+  status_datang: StatusDatang | null
+  menit_terlambat: number
+  status_pulang: StatusPulang | null
+  menit_pulang_cepat: number
+  catatan: string | null
+  dikoreksi: boolean
+  alasan_koreksi: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Baris dari view v_laporan_absensi */
+export interface LaporanRow extends Absensi {
+  nama: string
+  nip: string | null
+  username: string
+  nama_shift: string
+  status_kehadiran: StatusKehadiran
+}
+
+/** Hasil RPC status_saya() */
+export interface StatusSaya {
+  aksi: JenisAbsen
+  absensi_terbuka: Absensi | null
+  absensi_terakhir: Absensi | null
+  profil: { nama: string; username: string }
+  shift: Shift | null
+  lokasi: Pick<
+    Lokasi,
+    'nama' | 'latitude' | 'longitude' | 'radius_meter' | 'akurasi_maks_meter' | 'mode_luar_radius' | 'zona_waktu'
+  > | null
+  waktu_server: string
+}

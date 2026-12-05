@@ -1,0 +1,41 @@
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './features/auth/AuthProvider'
+import LoginPage from './features/auth/LoginPage'
+import { RequireRole } from './components/RequireRole'
+import BerandaPage from './features/satpam/BerandaPage'
+import RiwayatPage from './features/satpam/RiwayatPage'
+
+// Halaman admin dimuat terpisah: HP satpam (sinyal sering lemah) tidak perlu mengunduh ExcelJS dll.
+const DashboardPage = lazy(() => import('./features/admin/DashboardPage'))
+const DataAbsensiPage = lazy(() => import('./features/admin/DataAbsensiPage'))
+const LaporanPage = lazy(() => import('./features/admin/LaporanPage'))
+const KelolaSatpamPage = lazy(() => import('./features/admin/KelolaSatpamPage'))
+const PengaturanPage = lazy(() => import('./features/admin/PengaturanPage'))
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Suspense fallback={<div className="p-6 text-[15px] text-redup">Memuat…</div>}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+
+          {/* Satpam — tampilan HP */}
+          <Route path="/satpam" element={<RequireRole role="satpam"><BerandaPage /></RequireRole>} />
+          <Route path="/satpam/riwayat" element={<RequireRole role="satpam"><RiwayatPage /></RequireRole>} />
+
+          {/* Admin — tampilan laptop (tetap responsif) */}
+          <Route path="/admin" element={<RequireRole role="admin"><DashboardPage /></RequireRole>} />
+          <Route path="/admin/absensi" element={<RequireRole role="admin"><DataAbsensiPage /></RequireRole>} />
+          <Route path="/admin/laporan" element={<RequireRole role="admin"><LaporanPage /></RequireRole>} />
+          <Route path="/admin/satpam" element={<RequireRole role="admin"><KelolaSatpamPage /></RequireRole>} />
+          <Route path="/admin/pengaturan" element={<RequireRole role="admin"><PengaturanPage /></RequireRole>} />
+
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </AuthProvider>
+  )
+}
