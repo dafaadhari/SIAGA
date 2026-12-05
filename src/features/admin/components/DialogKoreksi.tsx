@@ -48,7 +48,7 @@ export function DialogKoreksi(props: {
       aria-labelledby="judul-koreksi"
       className="m-auto w-[min(480px,calc(100vw-2rem))] rounded-[20px] bg-white p-0 text-tinta shadow-[0_24px_60px_rgb(22_35_63/0.25)] backdrop:bg-dinas/40 backdrop:backdrop-blur-sm"
     >
-      <form onSubmit={simpan} className="p-6">
+      <form onSubmit={simpan} className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="judul-koreksi" className="text-[17px] font-semibold tracking-[-0.01em] text-dinas">
@@ -68,7 +68,7 @@ export function DialogKoreksi(props: {
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="text-[13px] font-medium text-redup">Jam datang</span>
             <input type="datetime-local" value={datang} onChange={(e) => setDatang(e.target.value)} className={`angka ${kolom}`} />

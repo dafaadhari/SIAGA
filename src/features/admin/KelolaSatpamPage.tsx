@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MagnifyingGlass, PencilSimple, UserPlus } from '@phosphor-icons/react'
 import { useAuth } from '../auth/AuthProvider'
@@ -84,26 +84,27 @@ export default function KelolaSatpamPage() {
       <section className="relative isolate overflow-hidden rounded-[28px] bg-dinas text-white">
         <div className="absolute -top-28 -left-24 -z-10 size-80 rounded-full bg-kuningan/25 blur-3xl" aria-hidden="true" />
         <div className="absolute -right-24 -bottom-32 -z-10 size-80 rounded-full bg-[#3b5a99]/45 blur-3xl" aria-hidden="true" />
-        <div className="flex items-end justify-between gap-6 px-8 pt-7">
+        <div className="flex flex-col gap-4 px-5 pt-6 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:px-8 sm:pt-7">
           <div>
-            <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.03em]">Satpam</h1>
+            <h1 className="text-[26px] leading-tight sm:text-[30px] font-semibold tracking-[-0.03em]">Satpam</h1>
             <p className="mt-1 text-[14px] text-white/60">Akun login, shift, dan password satpam.</p>
           </div>
           <button
             onClick={() => setTambah(true)}
-            className="flex h-11 items-center gap-2 rounded-2xl bg-white px-5 text-[15px] font-semibold text-dinas"
+            className="flex h-11 items-center justify-center gap-2 self-stretch rounded-2xl bg-white px-5 sm:self-auto text-[15px] font-semibold text-dinas"
           >
             <UserPlus size={18} weight="bold" /> Tambah satpam
           </button>
         </div>
         <div
-          className="mt-7 grid gap-px border-t border-white/10 bg-white/10"
-          style={{ gridTemplateColumns: `repeat(${angka.length}, minmax(0, 1fr))` }}
+          className="mt-7 grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 lg:grid-cols-(--kolom)"
+          // HP: dua kolom (sel ganjil terakhir selebar panel); laptop: semua angka satu baris
+          style={{ '--kolom': `repeat(${angka.length}, minmax(0, 1fr))` } as CSSProperties}
         >
           {angka.map((a) => (
-            <div key={a.label} className="bg-dinas/95 px-8 py-5">
+            <div key={a.label} className="bg-dinas/95 px-5 py-4 max-lg:last:odd:col-span-2 sm:px-8 sm:py-5">
               <p className="text-[13px] text-white/60">{a.label}</p>
-              <p className={`angka mt-1 text-[28px] leading-none font-semibold tracking-[-0.03em] ${a.warna}`}>{a.nilai}</p>
+              <p className={`angka mt-1 text-[24px] leading-none sm:text-[28px] font-semibold tracking-[-0.03em] ${a.warna}`}>{a.nilai}</p>
             </div>
           ))}
         </div>
@@ -123,9 +124,9 @@ export default function KelolaSatpamPage() {
         </p>
       )}
 
-      <div className="mt-8 flex items-center justify-between gap-4">
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Daftar satpam</h2>
-        <label className="relative block w-[320px]">
+        <label className="relative block w-full sm:w-[320px]">
           <span className="sr-only">Cari satpam</span>
           <MagnifyingGlass size={17} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-redup" aria-hidden="true" />
           <input
@@ -137,8 +138,8 @@ export default function KelolaSatpamPage() {
         </label>
       </div>
 
-      <div className="mt-3 overflow-hidden rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
-        <table className="w-full text-left text-[14px]">
+      <div className="relative mt-3 overflow-x-auto rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
+        <table className="w-full min-w-[760px] text-left text-[14px]">
           <thead className="text-[13px] text-redup">
             <tr>
               <th className="px-6 pt-4 pb-3 font-medium">Satpam</th>

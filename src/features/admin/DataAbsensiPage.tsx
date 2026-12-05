@@ -7,6 +7,7 @@ import { TabelAbsensi, type KelompokShift } from './components/TabelAbsensi'
 import { PanelDetail } from './components/PanelDetail'
 import { DialogKoreksi } from './components/DialogKoreksi'
 import { PopoverRentang, PopoverSatpam, useTutupPopover } from './components/PopoverFilter'
+import { useGulirKeDetail } from './components/useGulirKeDetail'
 import { ambilLaporan } from '../../lib/laporan'
 import { ambilLokasiAktif } from '../../lib/lokasi'
 import { ambilDaftarSatpam, type RingkasSatpam } from '../../lib/satpam'
@@ -85,6 +86,7 @@ export default function DataAbsensiPage() {
   const [memuat, setMemuat] = useState(true)
   const [errorMuat, setErrorMuat] = useState<string | null>(null)
   const [dipilihId, setDipilihId] = useState<string | null>(null)
+  const detail = useGulirKeDetail(setDipilihId)
   const [dikoreksi, setDikoreksi] = useState<LaporanRow | null>(null)
   const [info, setInfo] = useState<string | null>(null)
 
@@ -196,12 +198,16 @@ export default function DataAbsensiPage() {
           <div className="absolute -right-24 -bottom-32 size-80 rounded-full bg-[#3b5a99]/45 blur-3xl" />
         </div>
 
-        <div className="px-8 pt-7">
-          <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.03em]">Data absensi</h1>
+        <div className="px-5 pt-6 sm:px-8 sm:pt-7">
+          <h1 className="text-[26px] leading-tight sm:text-[30px] font-semibold tracking-[-0.03em]">Data absensi</h1>
           <p className="mt-1 text-[14px] text-white/60">Semua absensi satpam. Pilih baris untuk melihat foto atau mengoreksi jam.</p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <div className="inline-flex rounded-2xl bg-white/[0.08] p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Periode">
+            <div
+              className="grid w-full grid-cols-4 rounded-2xl bg-white/[0.08] p-1 ring-1 ring-white/10 sm:inline-flex sm:w-auto"
+              role="radiogroup"
+              aria-label="Periode"
+            >
               {PRESET.map((p) => {
                 const aktif = p.id === preset
                 return (
@@ -215,7 +221,7 @@ export default function DataAbsensiPage() {
                         setPeriode(periodePreset(p.id))
                       })
                     }
-                    className={`rounded-xl px-4 py-2 text-[14px] ${aktif ? 'bg-white font-semibold text-dinas' : 'text-white/70 hover:text-white'}`}
+                    className={`rounded-xl px-1 py-2 text-[13px] whitespace-nowrap sm:px-4 sm:text-[14px] ${aktif ? 'bg-white font-semibold text-dinas' : 'text-white/70 hover:text-white'}`}
                   >
                     {p.label}
                   </button>
@@ -223,11 +229,11 @@ export default function DataAbsensiPage() {
               })}
             </div>
 
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <button
                 onClick={() => buka('rentang')}
                 aria-expanded={pop === 'rentang'}
-                className="angka flex h-11 items-center gap-2 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
+                className="angka flex h-11 w-full items-center gap-2 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
               >
                 <CalendarBlank size={17} className="text-white/60" /> {formatRentang(dari, sampai)}
               </button>
@@ -252,11 +258,11 @@ export default function DataAbsensiPage() {
               )}
             </div>
 
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <button
                 onClick={() => buka('satpam')}
                 aria-expanded={pop === 'satpam'}
-                className="flex h-11 items-center gap-6 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
+                className="flex h-11 w-full items-center justify-between gap-6 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
               >
                 {satpamDipilih?.nama ?? 'Semua satpam'} <CaretDown size={14} className="text-white/60" />
               </button>
@@ -279,7 +285,7 @@ export default function DataAbsensiPage() {
         </div>
 
         <div
-          className="mt-7 grid grid-cols-6 gap-px overflow-hidden rounded-b-[28px] border-t border-white/10 bg-white/10"
+          className="mt-7 grid grid-cols-2 gap-px sm:grid-cols-3 lg:grid-cols-6 overflow-hidden rounded-b-[28px] border-t border-white/10 bg-white/10"
           role="radiogroup"
           aria-label="Saring menurut status"
         >
@@ -291,12 +297,14 @@ export default function DataAbsensiPage() {
                 role="radio"
                 aria-checked={aktif}
                 onClick={() => ubahFilter(() => setSaring(s.id))}
-                className={`px-6 py-5 text-left transition-colors ${
+                className={`px-5 py-4 text-left transition-colors sm:px-6 sm:py-5 ${
                   aktif ? 'bg-[#243660] shadow-[inset_0_-3px_0_var(--color-kuningan)]' : 'bg-dinas/95 hover:bg-[#1c2c4f]'
                 }`}
               >
                 <p className={`text-[13px] ${aktif ? 'text-white' : 'text-white/60'}`}>{s.label}</p>
-                <p className={`angka mt-1 text-[28px] leading-none font-semibold tracking-[-0.03em] ${s.warna ?? 'text-white'}`}>
+                <p
+                  className={`angka mt-1 text-[24px] leading-none sm:text-[28px] font-semibold tracking-[-0.03em] ${s.warna ?? 'text-white'}`}
+                >
                   {siap ? semua.filter(s.cocok).length : '…'}
                 </p>
               </button>
@@ -319,7 +327,7 @@ export default function DataAbsensiPage() {
         </p>
       )}
 
-      <div className="mt-8 flex items-center justify-between gap-4">
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">
           {saring === 'semua' ? 'Absensi' : aturan.label}
           <span className="ml-2 text-[14px] font-normal text-redup">{formatRentang(dari, sampai)}</span>
@@ -362,10 +370,10 @@ export default function DataAbsensiPage() {
       )}
 
       {siap && dipilih && (
-        <div className="mt-3 grid grid-cols-[1fr_340px] items-start gap-6">
-          <TabelAbsensi kelompok={kelompok} dipilih={dipilih.id} onPilih={setDipilihId} />
+        <div className="mt-3 grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_340px]">
+          <TabelAbsensi kelompok={kelompok} dipilih={dipilih.id} onPilih={detail.pilih} />
           {/* Tabel bisa jauh lebih panjang dari panel; panel ikut terlihat saat digulir */}
-          <div className="sticky top-24">
+          <div ref={detail.ref} className="scroll-mt-28 lg:sticky lg:top-24">
             <PanelDetail
               nama={dipilih.nama}
               shift={dipilih.nama_shift}

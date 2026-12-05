@@ -99,7 +99,7 @@ export function DialogTambahSatpam(props: {
         <Kolom label="Nama lengkap">
           <input value={nama} onChange={(e) => setNama(e.target.value)} required className={kelasKolom} placeholder="Contoh: Kasda" />
         </Kolom>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Kolom label="No. REG/KTA">
             <input value={nip} onChange={(e) => setNip(e.target.value)} inputMode="numeric" className={`angka ${kelasKolom}`} placeholder="2026020230" />
           </Kolom>
@@ -117,7 +117,7 @@ export function DialogTambahSatpam(props: {
             />
           </Kolom>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Kolom label="Shift">
             <PilihShift shifts={props.shifts} nilai={shiftId} onUbah={setShiftId} />
           </Kolom>
@@ -189,7 +189,7 @@ export function DialogUbahSatpam(props: {
         <Kolom label="Nama lengkap">
           <input value={nama} onChange={(e) => setNama(e.target.value)} required className={kelasKolom} />
         </Kolom>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Kolom label="No. REG/KTA">
             <input value={nip} onChange={(e) => setNip(e.target.value)} inputMode="numeric" className={`angka ${kelasKolom}`} />
           </Kolom>
@@ -210,7 +210,7 @@ export function DialogUbahSatpam(props: {
       <div className="mt-5 border-t border-garis pt-5">
         <p className="text-[14px] font-semibold text-dinas">Reset password</p>
         <p className="mt-0.5 text-[13px] text-redup">Password lama langsung tidak berlaku. Berikan password baru ke satpam.</p>
-        <div className="mt-1 flex items-end gap-3">
+        <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
             <KolomPassword nilai={password} onUbah={setPassword} />
           </div>
@@ -227,7 +227,7 @@ export function DialogUbahSatpam(props: {
         </div>
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-4 border-t border-garis pt-5">
+      <div className="mt-5 flex flex-col gap-3 border-t border-garis pt-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div>
           <p className="text-[14px] font-semibold text-dinas">{s.aktif ? 'Akun aktif' : 'Akun nonaktif'}</p>
           <p className="mt-0.5 text-[13px] text-redup">

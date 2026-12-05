@@ -30,7 +30,7 @@ export function PopoverRentang(props: { dari: string; sampai: string; onTerapkan
   const valid = !!dari && !!sampai && dari <= sampai
   const kolom = 'angka mt-1.5 h-11 w-full rounded-xl border-0 bg-kertas px-3 text-[15px] text-tinta'
   return (
-    <div data-popover className={`${kartuPopover} w-[320px] p-4`}>
+    <div data-popover className={`${kartuPopover} w-[320px] max-w-[calc(100vw-2.5rem)] p-4`}>
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="text-[13px] font-medium text-redup">Dari</span>
@@ -56,7 +56,7 @@ export function PopoverRentang(props: { dari: string; sampai: string; onTerapkan
 /** Daftar pilihan satpam, "Semua satpam" di atas */
 export function PopoverSatpam(props: { daftar: RingkasSatpam[]; dipilih: string | null; onPilih: (id: string | null) => void }) {
   return (
-    <div data-popover role="listbox" aria-label="Pilih satpam" className={`${kartuPopover} max-h-80 w-[300px] overflow-y-auto`}>
+    <div data-popover role="listbox" aria-label="Pilih satpam" className={`${kartuPopover} max-h-80 w-[300px] max-w-[calc(100vw-2.5rem)] overflow-y-auto`}>
       {[{ id: null, nama: 'Semua satpam', nip: null, aktif: true } as const, ...props.daftar].map((s) => {
         const aktif = s.id === props.dipilih
         return (

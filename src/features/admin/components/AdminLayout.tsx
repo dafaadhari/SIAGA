@@ -20,7 +20,10 @@ const inisial = (nama: string) =>
     .join('')
     .toUpperCase()
 
-/** Navigasi atas (menu cuma lima, jadi tidak perlu sidebar) */
+/**
+ * Navigasi atas (menu cuma lima, jadi tidak perlu sidebar).
+ * Di bawah lebar laptop, menu turun ke baris kedua dan bisa digeser.
+ */
 export function AdminLayout(props: {
   aktif: MenuAdmin
   namaAdmin: string
@@ -31,8 +34,8 @@ export function AdminLayout(props: {
   return (
     <div className="min-h-full">
       <header className="sticky top-0 z-20 border-b border-garis bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-8 px-8">
-          <div className="flex items-center gap-2.5">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-8 px-4 sm:px-6 lg:h-16 lg:flex-nowrap lg:px-8">
+          <div className="flex h-14 items-center gap-2.5 lg:h-auto">
             <Emblem className="size-8" />
             <div className="leading-tight">
               <p className="text-[14px] font-semibold tracking-[-0.01em] text-dinas">SIAGA</p>
@@ -40,7 +43,10 @@ export function AdminLayout(props: {
             </div>
           </div>
 
-          <nav className="flex items-center gap-1" aria-label="Menu admin">
+          <nav
+            className="order-last -mx-4 flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto px-4 pb-2.5 [scrollbar-width:none] sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6 lg:order-none lg:mx-0 lg:w-auto lg:overflow-visible lg:p-0"
+            aria-label="Menu admin"
+          >
             {menu.map((m) => {
               const aktif = m.id === props.aktif
               return (
@@ -48,7 +54,9 @@ export function AdminLayout(props: {
                   key={m.id}
                   href={m.href}
                   aria-current={aktif ? 'page' : undefined}
-                  className={`rounded-full px-4 py-2 text-[14px] ${
+                  // di HP menu bisa digeser: pastikan menu aktif terlihat
+                  ref={aktif ? (el) => el?.scrollIntoView({ inline: 'center', block: 'nearest' }) : undefined}
+                  className={`shrink-0 rounded-full px-4 py-2 text-[14px] whitespace-nowrap ${
                     aktif ? 'bg-dinas font-semibold text-white' : 'text-redup hover:bg-kertas hover:text-tinta'
                   }`}
                 >
@@ -59,7 +67,7 @@ export function AdminLayout(props: {
           </nav>
 
           <div className="ml-auto flex items-center gap-3">
-            <span className="text-right leading-tight">
+            <span className="hidden text-right leading-tight sm:block">
               <span className="block text-[14px] font-semibold">{props.namaAdmin}</span>
               <span className="block text-[12px] text-redup">Admin</span>
             </span>
@@ -73,7 +81,7 @@ export function AdminLayout(props: {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1240px] px-8 py-8">{props.children}</main>
+      <main className="mx-auto max-w-[1240px] px-4 py-5 sm:px-6 sm:py-8 lg:px-8">{props.children}</main>
     </div>
   )
 }

@@ -22,3 +22,22 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# --- SIAGA: jangan pernah masuk repo ---
+# Rahasia (kunci Supabase). .env.example boleh karena hanya contoh.
+.env
+.env.*
+!.env.example
+
+# Data pribadi pegawai asli (nama + No. REG/KTA = username login)
+scripts/pegawai.ts
+
+# Claude Code: skill, pengaturan lokal, dan catatan proyek
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Supabase CLI & Vercel CLI (berkas lokal, berisi info proyek)
+supabase/.temp/
+supabase/.branches/
+.vercel/

@@ -6,7 +6,15 @@ import { RingkasanHariIni } from './components/RingkasanHariIni'
 import { TabelAbsensi, type KelompokShift } from './components/TabelAbsensi'
 import { PanelDetail } from './components/PanelDetail'
 import { DialogKoreksi } from './components/DialogKoreksi'
-import { ambilDataDashboard, hitungRingkasan, kelompokkanPerShift, pantauAbsensi, shiftBerjalan, type DataDashboard } from '../../lib/dashboard'
+import { useGulirKeDetail } from './components/useGulirKeDetail'
+import {
+  ambilDataDashboard,
+  hitungRingkasan,
+  kelompokkanPerShift,
+  pantauAbsensi,
+  shiftBerjalan,
+  type DataDashboard,
+} from '../../lib/dashboard'
 import { urlFotoBanyak } from '../../lib/absen'
 import { koreksiAbsensi } from '../../lib/koreksi'
 import { statusRingkas } from '../../lib/status'
@@ -27,6 +35,7 @@ export default function DashboardPage() {
   const [errorMuat, setErrorMuat] = useState<string | null>(null)
   const [langsung, setLangsung] = useState(false)
   const [dipilihId, setDipilihId] = useState<string | null>(null)
+  const detail = useGulirKeDetail(setDipilihId)
   const [dikoreksi, setDikoreksi] = useState<LaporanRow | null>(null)
 
   const muat = useCallback(async () => {
@@ -54,9 +63,7 @@ export default function DashboardPage() {
   const sudahDiminta = useRef(new Set<string>())
   useEffect(() => {
     if (!data) return
-    const perlu = data.rows
-      .flatMap((r) => [r.foto_datang, r.foto_pulang])
-      .filter((p): p is string => !!p && !sudahDiminta.current.has(p))
+    const perlu = data.rows.flatMap((r) => [r.foto_datang, r.foto_pulang]).filter((p): p is string => !!p && !sudahDiminta.current.has(p))
     if (perlu.length === 0) return
     perlu.forEach((p) => sudahDiminta.current.add(p))
     urlFotoBanyak(perlu).then((u) => setUrlFoto((lama) => ({ ...lama, ...u })))
@@ -131,8 +138,8 @@ export default function DashboardPage() {
         ]}
       />
 
-      <div className="mt-8 flex items-end justify-between">
-        <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.025em] text-dinas">Absensi hari dinas ini</h1>
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <h1 className="text-[20px] leading-tight font-semibold tracking-[-0.025em] text-dinas sm:text-[24px]">Absensi hari dinas ini</h1>
         <p className="flex items-center gap-2 text-[13px] text-redup">
           {langsung ? (
             <>
@@ -163,33 +170,38 @@ export default function DashboardPage() {
       {!data && !errorMuat && <p className="mt-6 text-[15px] text-redup">Memuat data…</p>}
 
       {data && (
-        <div className={`mt-4 grid items-stretch gap-6 ${dipilih ? 'grid-cols-[1fr_340px]' : 'grid-cols-1'}`}>
-          <TabelAbsensi kelompok={kelompokTabel} dipilih={dipilih?.id} onPilih={setDipilihId} />
+        <div className={`mt-4 grid items-stretch gap-6 grid-cols-1 ${dipilih ? 'lg:grid-cols-[1fr_340px]' : ''}`}>
+          <TabelAbsensi kelompok={kelompokTabel} dipilih={dipilih?.id} onPilih={detail.pilih} />
           {dipilih && (
-            <PanelDetail
-              nama={dipilih.nama}
-              shift={dipilih.nama_shift}
-              tanggal={formatTanggalPendek(dipilih.tanggal_dinas)}
-              status={statusRingkas(dipilih).teks}
-              nada={statusRingkas(dipilih).nada}
-              datang={{
-                jam: dipilih.jam_datang ? formatJam(dipilih.jam_datang) : null,
-                foto: dipilih.foto_datang ? (urlFoto[dipilih.foto_datang] ?? null) : null,
-                jarak: dipilih.jarak_datang,
-                akurasi: dipilih.akurasi_datang,
-              }}
-              pulang={{
-                jam: dipilih.jam_pulang ? formatJam(dipilih.jam_pulang) : null,
-                foto: dipilih.foto_pulang ? (urlFoto[dipilih.foto_pulang] ?? null) : null,
-                jarak: dipilih.jarak_pulang,
-                akurasi: dipilih.akurasi_pulang,
-              }}
-              radius={data.lokasi?.radius_meter ?? 0}
-              catatan={[dipilih.catatan, dipilih.dikoreksi && dipilih.alasan_koreksi ? `Dikoreksi admin: ${dipilih.alasan_koreksi}` : null]
-                .filter(Boolean)
-                .join('. ')}
-              onKoreksi={() => setDikoreksi(dipilih)}
-            />
+            <div ref={detail.ref} className="scroll-mt-28">
+              <PanelDetail
+                nama={dipilih.nama}
+                shift={dipilih.nama_shift}
+                tanggal={formatTanggalPendek(dipilih.tanggal_dinas)}
+                status={statusRingkas(dipilih).teks}
+                nada={statusRingkas(dipilih).nada}
+                datang={{
+                  jam: dipilih.jam_datang ? formatJam(dipilih.jam_datang) : null,
+                  foto: dipilih.foto_datang ? (urlFoto[dipilih.foto_datang] ?? null) : null,
+                  jarak: dipilih.jarak_datang,
+                  akurasi: dipilih.akurasi_datang,
+                }}
+                pulang={{
+                  jam: dipilih.jam_pulang ? formatJam(dipilih.jam_pulang) : null,
+                  foto: dipilih.foto_pulang ? (urlFoto[dipilih.foto_pulang] ?? null) : null,
+                  jarak: dipilih.jarak_pulang,
+                  akurasi: dipilih.akurasi_pulang,
+                }}
+                radius={data.lokasi?.radius_meter ?? 0}
+                catatan={[
+                  dipilih.catatan,
+                  dipilih.dikoreksi && dipilih.alasan_koreksi ? `Dikoreksi admin: ${dipilih.alasan_koreksi}` : null,
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+                onKoreksi={() => setDikoreksi(dipilih)}
+              />
+            </div>
           )}
         </div>
       )}

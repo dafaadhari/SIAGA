@@ -165,7 +165,7 @@ export default function LaporanPage() {
               />
             ),
             foto: pop === 'foto' && (
-              <div data-popover role="radiogroup" aria-label="Foto di Excel" className={`${kartuPopover} w-[320px]`}>
+              <div data-popover role="radiogroup" aria-label="Foto di Excel" className={`${kartuPopover} w-[320px] max-w-[calc(100vw-2.5rem)]`}>
                 {PILIHAN_FOTO.map((p) => {
                   const aktif = p.id === modeFoto
                   return (
@@ -205,7 +205,7 @@ export default function LaporanPage() {
         </p>
       )}
 
-      <div className="mt-8 flex items-baseline justify-between">
+      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Pratinjau</h2>
         {siap && rows.length > 0 && (
           <p className="angka text-[13px] text-redup">
@@ -215,8 +215,9 @@ export default function LaporanPage() {
         )}
       </div>
 
-      <div className="mt-3 overflow-hidden rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
-        <table className="w-full text-left text-[14px]">
+      {/* Kolom seperti Excel: di layar sempit tabel digeser ke samping di dalam kartu */}
+      <div className="relative mt-3 overflow-x-auto rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
+        <table className="w-full min-w-[900px] text-left text-[14px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
           <thead className="text-[13px] text-redup">
             <tr>
               {['No', 'Nama', 'Tanggal', 'Shift', 'Datang', 'Pulang', 'Foto', 'Status', 'Keterangan'].map((h) => (

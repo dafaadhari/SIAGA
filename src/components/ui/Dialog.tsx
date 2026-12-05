@@ -22,7 +22,7 @@ export function Dialog(props: { judul: string; keterangan?: string; onTutup: () 
       style={{ width: `min(${props.lebar ?? 480}px, calc(100vw - 2rem))` }}
       className="m-auto rounded-[20px] bg-white p-0 text-tinta shadow-[0_24px_60px_rgb(22_35_63/0.25)] backdrop:bg-dinas/40 backdrop:backdrop-blur-sm"
     >
-      <div className="p-6">
+      <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id={idJudul} className="text-[17px] font-semibold tracking-[-0.01em] text-dinas">

@@ -12,7 +12,7 @@ import { ambilPosisi } from '../../lib/geo'
 import { NAMA_INSTANSI } from '../../lib/instansi'
 import type { Lokasi, Shift } from '../../types/database'
 
-const kartu = 'rounded-[20px] bg-white p-6 shadow-halus ring-1 ring-garis'
+const kartu = 'rounded-[20px] bg-white p-4 shadow-halus ring-1 ring-garis sm:p-6'
 // Isian di dalam tabel shift (tanpa margin atas & lebar penuh seperti kelasKolom)
 const kolomTabel = 'h-11 rounded-xl border-0 bg-kertas px-3 text-[15px] text-tinta'
 const teksKoordinat = (lat: number, lng: number) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`
@@ -73,7 +73,7 @@ export default function PengaturanPage() {
 
   return (
     <AdminLayout aktif="pengaturan" namaAdmin={profil?.nama ?? 'Admin'} instansi={NAMA_INSTANSI} onKeluar={keluarAkun}>
-      <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.03em] text-dinas">Pengaturan</h1>
+      <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.03em] text-dinas sm:text-[30px]">Pengaturan</h1>
       <p className="mt-1 text-[14px] text-redup">Titik kantor dan jam shift. Perubahan langsung berlaku di HP satpam.</p>
 
       {errorMuat && (
@@ -97,26 +97,11 @@ export default function PengaturanPage() {
           <p className="mt-0.5 text-[13px] text-redup">
             Perubahan berlaku untuk absen berikutnya. Absensi yang sudah tercatat tetap memakai jadwal lamanya.
           </p>
-          <table className="mt-4 w-full text-left text-[14px]">
-            <thead className="text-[13px] text-redup">
-              <tr className="[&>th]:pb-2 [&>th]:font-medium">
-                <th className="w-[18%] pr-3">Nama shift</th>
-                <th className="pr-3">Jam mulai</th>
-                <th className="pr-3">Jam selesai</th>
-                <th className="pr-3">Toleransi terlambat</th>
-                <th className="pr-3">Absen datang dibuka</th>
-                <th className="pr-3">Absen pulang ditutup</th>
-                <th>
-                  <span className="sr-only">Aksi</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="[&>tr]:border-t [&>tr]:border-garis">
-              {shifts.map((s) => (
-                <BarisShift key={s.id} shift={s} onTersimpan={(baru) => setShifts((l) => l?.map((x) => (x.id === baru.id ? baru : x)) ?? null)} />
-              ))}
-            </tbody>
-          </table>
+          <div className="mt-4 divide-y divide-garis">
+            {shifts.map((s) => (
+              <BarisShift key={s.id} shift={s} onTersimpan={(baru) => setShifts((l) => l?.map((x) => (x.id === baru.id ? baru : x)) ?? null)} />
+            ))}
+          </div>
         </section>
       )}
     </AdminLayout>
@@ -210,8 +195,8 @@ function KartuLokasi({ lokasi, onTersimpan }: { lokasi: Lokasi; onTersimpan: (l:
       <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Titik kantor</h2>
       <p className="mt-0.5 text-[13px] text-redup">Geser penanda atau klik peta. Satpam hanya bisa absen di dalam lingkaran.</p>
 
-      <div className="mt-4 grid grid-cols-[1fr_360px] gap-6">
-        <div className="h-[520px]">
+      <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="h-[320px] sm:h-[420px] lg:h-[520px]">
           <PetaLokasi lat={lat} lng={lng} radius={radiusAngka > 0 ? radiusAngka : 0} kunciPusat={kunciPusat} onUbah={geserDiPeta} />
         </div>
 
@@ -355,51 +340,40 @@ function BarisShift({ shift, onTersimpan }: { shift: Shift; onTersimpan: (s: Shi
     }
   }
 
-  const kolomMenit = (label: string, nilai: string, set: (v: string) => void, akhiran: string) => (
-    <td className="py-3 pr-3 align-top">
-      <div className="flex items-center gap-2">
-        <input
-          type="number"
-          min={0}
-          value={nilai}
-          onChange={ubah(set)}
-          aria-label={`${label} shift ${shift.nama} (menit)`}
-          className={`angka ${kolomTabel} w-20`}
-        />
-        <span className="text-[13px] whitespace-nowrap text-redup">{akhiran}</span>
-      </div>
-    </td>
+  const kolomMenit = (label: string, nilai: string, set: (v: string) => void) => (
+    <Kolom label={label}>
+      <input type="number" min={0} inputMode="numeric" value={nilai} onChange={ubah(set)} className={`angka ${kolomTabel} mt-1.5 w-full`} />
+    </Kolom>
   )
 
   return (
-    <>
-      <tr>
-        <td className="py-3 pr-3 align-top">
-          <input value={nama} onChange={ubah(setNama)} aria-label={`Nama shift ${shift.nama}`} className={`${kolomTabel} w-full`} />
-        </td>
-        <td className="py-3 pr-3 align-top">
-          <input type="time" value={mulai} onChange={ubah(setMulai)} aria-label={`Jam mulai shift ${shift.nama}`} className={`angka ${kolomTabel} w-[120px]`} />
-        </td>
-        <td className="py-3 pr-3 align-top">
-          <input type="time" value={selesai} onChange={ubah(setSelesai)} aria-label={`Jam selesai shift ${shift.nama}`} className={`angka ${kolomTabel} w-[120px]`} />
-          {lintasHari && <p className="mt-1 text-[12.5px] text-redup">hari berikutnya</p>}
-        </td>
-        {kolomMenit('Toleransi terlambat', toleransi, setToleransi, 'menit')}
-        {kolomMenit('Absen datang dibuka', buka, setBuka, 'menit sebelum')}
-        {kolomMenit('Absen pulang ditutup', tutup, setTutup, 'menit setelah')}
-        <td className="py-3 text-right align-top">
-          <button type="button" onClick={simpan} disabled={menyimpan || !berubah} className={kelasTombolUtama}>
-            {menyimpan ? 'Menyimpan…' : 'Simpan'}
+    <div className="py-4 first:pt-0 last:pb-0">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[1.1fr_150px_150px_1fr_1fr_1fr_150px] lg:items-end">
+        <div className="col-span-2 sm:col-span-1">
+          <Kolom label="Nama shift">
+            <input value={nama} onChange={ubah(setNama)} className={`${kolomTabel} mt-1.5 w-full`} />
+          </Kolom>
+        </div>
+        <Kolom label="Jam mulai">
+          <input type="time" value={mulai} onChange={ubah(setMulai)} className={`angka ${kolomTabel} mt-1.5 w-full`} />
+        </Kolom>
+        <Kolom label={lintasHari ? 'Jam selesai (besoknya)' : 'Jam selesai'}>
+          <input type="time" value={selesai} onChange={ubah(setSelesai)} className={`angka ${kolomTabel} mt-1.5 w-full`} />
+        </Kolom>
+        {kolomMenit('Toleransi terlambat (menit)', toleransi, setToleransi)}
+        {kolomMenit('Absen dibuka sebelum mulai (menit)', buka, setBuka)}
+        {kolomMenit('Absen pulang ditutup setelah selesai (menit)', tutup, setTutup)}
+        <div className="col-span-2 sm:col-span-3 lg:col-span-1">
+          <button type="button" onClick={simpan} disabled={menyimpan || !berubah} className={`${kelasTombolUtama} w-full`}>
+            {menyimpan ? 'Menyimpan…' : `Simpan ${shift.nama}`}
           </button>
-        </td>
-      </tr>
+        </div>
+      </div>
       {(error || info) && (
-        <tr className="!border-t-0">
-          <td colSpan={7} className="pb-3">
-            <Pesan error={error} info={info} />
-          </td>
-        </tr>
+        <div className="mt-3">
+          <Pesan error={error} info={info} />
+        </div>
       )}
-    </>
+    </div>
   )
 }

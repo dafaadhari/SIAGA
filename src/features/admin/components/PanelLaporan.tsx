@@ -55,12 +55,16 @@ export function PanelLaporan(props: {
         <div className="absolute -right-24 -bottom-32 size-80 rounded-full bg-[#3b5a99]/45 blur-3xl" />
       </div>
 
-      <div className="px-8 pt-7">
-        <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.03em]">Laporan absensi</h1>
+      <div className="px-5 pt-6 sm:px-8 sm:pt-7">
+        <h1 className="text-[26px] leading-tight sm:text-[30px] font-semibold tracking-[-0.03em]">Laporan absensi</h1>
         <p className="mt-1 text-[14px] text-white/60">Pilih periode, lalu unduh sebagai file Excel.</p>
 
-        <div className="mt-6 flex items-center gap-3">
-          <div className="inline-flex rounded-2xl bg-white/[0.08] p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Periode">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div
+            className="grid w-full grid-cols-4 rounded-2xl bg-white/[0.08] p-1 ring-1 ring-white/10 sm:inline-flex sm:w-auto"
+            role="radiogroup"
+            aria-label="Periode"
+          >
             {PRESET.map((p) => {
               const aktif = p.id === props.preset
               return (
@@ -69,7 +73,7 @@ export function PanelLaporan(props: {
                   role="radio"
                   aria-checked={aktif}
                   onClick={() => props.onPreset(p.id)}
-                  className={`rounded-xl px-4 py-2 text-[14px] ${aktif ? 'bg-white font-semibold text-dinas' : 'text-white/70 hover:text-white'}`}
+                  className={`rounded-xl px-1 py-2 text-[13px] whitespace-nowrap sm:px-4 sm:text-[14px] ${aktif ? 'bg-white font-semibold text-dinas' : 'text-white/70 hover:text-white'}`}
                 >
                   {p.label}
                 </button>
@@ -77,34 +81,34 @@ export function PanelLaporan(props: {
             })}
           </div>
 
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <button
               onClick={props.onRentang}
               aria-expanded={!!pop.rentang}
-              className="angka flex h-11 items-center gap-2 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
+              className="angka flex h-11 w-full items-center gap-2 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
             >
               <CalendarBlank size={17} className="text-white/60" /> {props.rentang}
             </button>
             {pop.rentang && <div className="absolute top-full left-0 z-30 mt-2">{pop.rentang}</div>}
           </div>
 
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <button
               onClick={props.onSatpam}
               aria-expanded={!!pop.satpam}
-              className="flex h-11 items-center gap-6 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
+              className="flex h-11 w-full items-center justify-between gap-6 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
             >
               {props.satpam} <CaretDown size={14} className="text-white/60" />
             </button>
             {pop.satpam && <div className="absolute top-full left-0 z-30 mt-2">{pop.satpam}</div>}
           </div>
 
-          <div className="relative ml-auto">
+          <div className="relative w-full sm:ml-auto sm:w-auto">
             <div className="flex h-11 overflow-hidden rounded-2xl bg-kuningan text-dinas">
               <button
                 onClick={props.onUnduh}
                 disabled={props.mengunduh || props.unduhNonaktif}
-                className="flex items-center gap-2 pr-4 pl-4 text-[15px] font-semibold disabled:opacity-70"
+                className="flex flex-1 items-center justify-center gap-2 pr-4 pl-4 text-[15px] font-semibold whitespace-nowrap disabled:opacity-70"
               >
                 <DownloadSimple size={18} weight="bold" /> {props.mengunduh ? (props.labelMengunduh ?? 'Menyiapkan…') : 'Unduh Excel'}
               </button>
@@ -112,7 +116,7 @@ export function PanelLaporan(props: {
                 onClick={props.onModeFoto}
                 disabled={props.mengunduh}
                 aria-expanded={!!pop.foto}
-                className="flex items-center gap-1.5 border-l border-dinas/15 pr-3 pl-3 text-[13px] font-medium"
+                className="flex items-center gap-1.5 border-l border-dinas/15 pr-3 pl-3 text-[13px] font-medium whitespace-nowrap"
                 aria-label="Pilih cara foto ditampilkan di Excel"
               >
                 {LABEL_FOTO[props.modeFoto]} <CaretDown size={13} weight="bold" />
@@ -123,11 +127,11 @@ export function PanelLaporan(props: {
         </div>
       </div>
 
-      <div className="mt-7 grid grid-cols-4 gap-px overflow-hidden rounded-b-[28px] border-t border-white/10 bg-white/10">
+      <div className="mt-7 grid grid-cols-2 gap-px lg:grid-cols-4 overflow-hidden rounded-b-[28px] border-t border-white/10 bg-white/10">
         {props.angka.map((a) => (
-          <div key={a.label} className="bg-dinas/95 px-8 py-5">
+          <div key={a.label} className="bg-dinas/95 px-5 py-4 sm:px-8 sm:py-5">
             <p className="text-[13px] text-white/60">{a.label}</p>
-            <p className={`angka mt-1 text-[28px] leading-none font-semibold tracking-[-0.03em] ${warnaAngka(a.nada)}`}>{a.nilai}</p>
+            <p className={`angka mt-1 text-[24px] leading-none sm:text-[28px] font-semibold tracking-[-0.03em] ${warnaAngka(a.nada)}`}>{a.nilai}</p>
           </div>
         ))}
       </div>
