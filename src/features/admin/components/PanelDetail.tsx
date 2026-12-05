@@ -1,5 +1,7 @@
-import { PencilSimple } from '@phosphor-icons/react'
+import { useState } from 'react'
+import { MagnifyingGlassPlus, PencilSimple } from '@phosphor-icons/react'
 import { DiagramRadius } from '../../../components/ui/DiagramRadius'
+import { LihatFoto, type FotoDilihat } from '../../../components/ui/LihatFoto'
 import { StatusBadge, type NadaStatus } from '../../../components/ui/StatusBadge'
 
 interface Momen {
@@ -24,10 +26,23 @@ export function PanelDetail(props: {
   radius: number
   catatan?: string | null
   onKoreksi?: () => void
+  /** Di dalam pop-up (Lembar): tanpa bingkai kartu, beri ruang untuk tombol tutup */
+  dalamPopup?: boolean
 }) {
+  const [lihat, setLihat] = useState<number | null>(null)
+  const fotoAda: FotoDilihat[] = (['datang', 'pulang'] as const)
+    .filter((k) => props[k].foto)
+    .map((k) => ({ label: k === 'datang' ? 'Datang' : 'Pulang', jam: props[k].jam, src: props[k].foto! }))
+
   return (
-    <aside className="flex h-full flex-col rounded-[20px] bg-white p-5 shadow-halus ring-1 ring-garis">
-      <div>
+    <aside
+      className={
+        props.dalamPopup
+          ? 'flex flex-col px-5 pt-3 pb-5 sm:pt-5'
+          : 'flex h-full flex-col rounded-[20px] bg-white p-5 shadow-halus ring-1 ring-garis'
+      }
+    >
+      <div className={props.dalamPopup ? 'pr-10' : undefined}>
         <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-dinas">{props.nama}</h2>
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <p className="text-[13px] text-redup">
@@ -43,12 +58,23 @@ export function PanelDetail(props: {
           return (
             <figure key={k} className="relative overflow-hidden rounded-2xl">
               {m.foto ? (
-                <img src={m.foto} alt={`Foto absen ${k}`} className="aspect-[3/4] w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setLihat(fotoAda.findIndex((f) => f.src === m.foto))}
+                  className="group block w-full cursor-zoom-in"
+                  aria-label={`Perbesar foto absen ${k}`}
+                  title="Klik untuk memperbesar"
+                >
+                  <img src={m.foto} alt={`Foto absen ${k}`} className="aspect-[3/4] w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" />
+                  <span className="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-[#0a1224]/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 max-lg:opacity-100">
+                    <MagnifyingGlassPlus size={16} weight="bold" />
+                  </span>
+                </button>
               ) : (
                 <div className="grid aspect-[3/4] w-full place-items-center bg-kertas text-[12.5px] text-redup">Belum absen</div>
               )}
               <figcaption
-                className={`absolute inset-x-0 bottom-0 flex items-baseline justify-between px-2.5 pt-6 pb-2 text-[12px] ${
+                className={`pointer-events-none absolute inset-x-0 bottom-0 flex items-baseline justify-between px-2.5 pt-6 pb-2 text-[12px] ${
                   m.foto ? 'bg-gradient-to-t from-[#0a1224]/80 to-transparent text-white' : 'text-redup'
                 }`}
               >
@@ -85,6 +111,10 @@ export function PanelDetail(props: {
       >
         <PencilSimple size={16} /> Koreksi absensi
       </button>
+
+      {lihat != null && fotoAda.length > 0 && (
+        <LihatFoto judul={`${props.nama}, ${props.tanggal}`} foto={fotoAda} awal={lihat} onTutup={() => setLihat(null)} />
+      )}
     </aside>
   )
 }

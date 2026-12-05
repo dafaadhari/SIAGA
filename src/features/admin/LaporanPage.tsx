@@ -6,6 +6,7 @@ import { AdminLayout } from './components/AdminLayout'
 import { PanelLaporan } from './components/PanelLaporan'
 import { PopoverRentang, PopoverSatpam, kartuPopover, useTutupPopover } from './components/PopoverFilter'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { Tulang } from '../../components/ui/Kerangka'
 import { ambilLaporan } from '../../lib/laporan'
 import { buatLaporanExcel, namaFileLaporan, unduhBlob, type ModeFoto } from '../../lib/laporan-excel'
 import { formatRentang, jumlahHari, periodePreset, type PresetPeriode } from '../../lib/periode'
@@ -121,7 +122,7 @@ export default function LaporanPage() {
     ? `${((jumlah('hadir') / hariDinas) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`
     : '-'
   const siap = rows && !memuat
-  const nilai = (v: string) => (siap ? v : '…')
+  const nilai = (v: string) => (siap ? v : <Tulang gelap className="mt-0.5 h-6 w-14" />)
 
   const satpamDipilih = daftarSatpam.find((s) => s.id === userId)
   const pratinjau = (rows ?? []).slice(0, JUMLAH_PRATINJAU)
@@ -228,13 +229,16 @@ export default function LaporanPage() {
             </tr>
           </thead>
           <tbody className="angka [&>tr]:border-t [&>tr]:border-garis">
-            {!siap && (
-              <tr>
-                <td colSpan={9} className="px-5 py-6 text-redup">
-                  Memuat data…
-                </td>
-              </tr>
-            )}
+            {!siap &&
+              Array.from({ length: 8 }, (_, i) => (
+                <tr key={i} aria-hidden="true">
+                  {['w-5', 'w-28', 'w-20', 'w-12', 'w-10', 'w-10', 'w-8 rounded-full', 'w-24', 'w-20'].map((w, k) => (
+                    <td key={k} className="px-5 py-3">
+                      <Tulang className={`h-4 ${w}`} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
             {siap && rows.length === 0 && (
               <tr>
                 <td colSpan={9} className="px-5 py-6 text-redup">

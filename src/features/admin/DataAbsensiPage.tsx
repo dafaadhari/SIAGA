@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CalendarBlank, CaretDown, CaretLeft, CaretRight } from '@phosphor-icons/react'
+import { CalendarBlank, CaretDown, CaretLeft, CaretRight, ClipboardText } from '@phosphor-icons/react'
 import { useAuth } from '../auth/AuthProvider'
 import { AdminLayout } from './components/AdminLayout'
 import { TabelAbsensi, type KelompokShift } from './components/TabelAbsensi'
 import { PanelDetail } from './components/PanelDetail'
 import { DialogKoreksi } from './components/DialogKoreksi'
 import { PopoverRentang, PopoverSatpam, useTutupPopover } from './components/PopoverFilter'
-import { useGulirKeDetail } from './components/useGulirKeDetail'
+import { KerangkaTabel, Tulang } from '../../components/ui/Kerangka'
+import { Kosong } from '../../components/ui/Kosong'
+import { Lembar } from '../../components/ui/Lembar'
+import { useLayarLebar } from '../../components/ui/useLayarLebar'
 import { ambilLaporan } from '../../lib/laporan'
 import { ambilLokasiAktif } from '../../lib/lokasi'
 import { ambilDaftarSatpam, type RingkasSatpam } from '../../lib/satpam'
@@ -86,7 +89,9 @@ export default function DataAbsensiPage() {
   const [memuat, setMemuat] = useState(true)
   const [errorMuat, setErrorMuat] = useState<string | null>(null)
   const [dipilihId, setDipilihId] = useState<string | null>(null)
-  const detail = useGulirKeDetail(setDipilihId)
+  // HP & tablet: detail tampil sebagai pop-up, bukan di samping tabel
+  const lebar = useLayarLebar()
+  const [popupId, setPopupId] = useState<string | null>(null)
   const [dikoreksi, setDikoreksi] = useState<LaporanRow | null>(null)
   const [info, setInfo] = useState<string | null>(null)
 
@@ -151,6 +156,7 @@ export default function DataAbsensiPage() {
   const hal = Math.min(halaman, jumlahHalaman - 1)
   const tampil = tersaring.slice(hal * PER_HALAMAN, (hal + 1) * PER_HALAMAN)
   const dipilih = tampil.find((r) => r.id === dipilihId) ?? tampil[0] ?? null
+  const barisPopup = popupId ? (tampil.find((r) => r.id === popupId) ?? null) : null
 
   // URL foto (bucket privat) hanya untuk baris yang tampil; yang sudah diminta tidak diminta lagi
   const [urlFoto, setUrlFoto] = useState<Record<string, string>>({})
@@ -189,10 +195,42 @@ export default function DataAbsensiPage() {
 
   const satpamDipilih = daftarSatpam.find((s) => s.id === userId)
 
+  function isiDetail(r: LaporanRow, dalamPopup: boolean) {
+    return (
+      <PanelDetail
+        dalamPopup={dalamPopup}
+        nama={r.nama}
+        shift={r.nama_shift}
+        tanggal={formatTanggalPendek(r.tanggal_dinas)}
+        status={statusRingkas(r).teks}
+        nada={statusRingkas(r).nada}
+        datang={{
+          jam: r.jam_datang ? formatJam(r.jam_datang) : null,
+          foto: r.foto_datang ? (urlFoto[r.foto_datang] ?? null) : null,
+          jarak: r.jarak_datang,
+          akurasi: r.akurasi_datang,
+        }}
+        pulang={{
+          jam: r.jam_pulang ? formatJam(r.jam_pulang) : null,
+          foto: r.foto_pulang ? (urlFoto[r.foto_pulang] ?? null) : null,
+          jarak: r.jarak_pulang,
+          akurasi: r.akurasi_pulang,
+        }}
+        radius={radius}
+        catatan={[r.catatan, r.dikoreksi && r.alasan_koreksi ? `Dikoreksi admin: ${r.alasan_koreksi}` : null].filter(Boolean).join('. ')}
+        onKoreksi={() => {
+          setInfo(null)
+          setPopupId(null)
+          setDikoreksi(r)
+        }}
+      />
+    )
+  }
+
   return (
     <AdminLayout aktif="absensi" namaAdmin={profil?.nama ?? 'Admin'} instansi={NAMA_INSTANSI} onKeluar={keluarAkun}>
       {/* Panel biru: judul, filter, jumlah per status (sel = saringan) */}
-      <section className="relative isolate rounded-[28px] bg-dinas text-white">
+      <section className="relative isolate z-10 rounded-[28px] bg-dinas text-white">
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[28px]" aria-hidden="true">
           <div className="absolute -top-28 -left-24 size-80 rounded-full bg-kuningan/25 blur-3xl" />
           <div className="absolute -right-24 -bottom-32 size-80 rounded-full bg-[#3b5a99]/45 blur-3xl" />
@@ -221,7 +259,7 @@ export default function DataAbsensiPage() {
                         setPeriode(periodePreset(p.id))
                       })
                     }
-                    className={`rounded-xl px-1 py-2 text-[13px] whitespace-nowrap sm:px-4 sm:text-[14px] ${aktif ? 'bg-white font-semibold text-dinas' : 'text-white/70 hover:text-white'}`}
+                    className={`rounded-xl px-1 py-2 text-[13px] whitespace-nowrap sm:px-4 sm:text-[14px] ${aktif ? 'bg-white font-semibold text-dinas' : 'text-white/70 hover:bg-white/[0.06] hover:text-white'}`}
                   >
                     {p.label}
                   </button>
@@ -233,7 +271,7 @@ export default function DataAbsensiPage() {
               <button
                 onClick={() => buka('rentang')}
                 aria-expanded={pop === 'rentang'}
-                className="angka flex h-11 w-full items-center gap-2 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
+                className="angka flex h-11 w-full items-center gap-2 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10 hover:bg-white/[0.14]"
               >
                 <CalendarBlank size={17} className="text-white/60" /> {formatRentang(dari, sampai)}
               </button>
@@ -262,7 +300,7 @@ export default function DataAbsensiPage() {
               <button
                 onClick={() => buka('satpam')}
                 aria-expanded={pop === 'satpam'}
-                className="flex h-11 w-full items-center justify-between gap-6 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
+                className="flex h-11 w-full items-center justify-between gap-6 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10 hover:bg-white/[0.14]"
               >
                 {satpamDipilih?.nama ?? 'Semua satpam'} <CaretDown size={14} className="text-white/60" />
               </button>
@@ -297,7 +335,7 @@ export default function DataAbsensiPage() {
                 role="radio"
                 aria-checked={aktif}
                 onClick={() => ubahFilter(() => setSaring(s.id))}
-                className={`px-5 py-4 text-left transition-colors sm:px-6 sm:py-5 ${
+                className={`px-5 py-4 text-left sm:px-6 sm:py-5 ${
                   aktif ? 'bg-[#243660] shadow-[inset_0_-3px_0_var(--color-kuningan)]' : 'bg-dinas/95 hover:bg-[#1c2c4f]'
                 }`}
               >
@@ -305,7 +343,7 @@ export default function DataAbsensiPage() {
                 <p
                   className={`angka mt-1 text-[24px] leading-none sm:text-[28px] font-semibold tracking-[-0.03em] ${s.warna ?? 'text-white'}`}
                 >
-                  {siap ? semua.filter(s.cocok).length : '…'}
+                  {siap ? semua.filter(s.cocok).length : <Tulang gelap className="mt-0.5 h-6 w-10" />}
                 </p>
               </button>
             )
@@ -316,7 +354,10 @@ export default function DataAbsensiPage() {
       {errorMuat && (
         <div role="alert" className="mt-4 flex items-center justify-between gap-4 rounded-[20px] bg-bahaya-muda px-5 py-4">
           <p className="text-[14px] font-medium text-bahaya">Data gagal dimuat: {errorMuat}</p>
-          <button onClick={() => muat()} className="h-10 shrink-0 rounded-xl bg-white px-4 text-[14px] font-semibold text-dinas">
+          <button
+            onClick={() => muat()}
+            className="h-10 shrink-0 rounded-xl bg-white px-4 text-[14px] font-semibold text-dinas hover:bg-kertas"
+          >
             Coba lagi
           </button>
         </div>
@@ -342,7 +383,7 @@ export default function DataAbsensiPage() {
                 onClick={() => setHalaman(hal - 1)}
                 disabled={hal === 0}
                 aria-label="Halaman sebelumnya"
-                className="grid size-10 place-items-center rounded-xl bg-white text-dinas shadow-halus ring-1 ring-garis disabled:opacity-40"
+                className="grid size-10 place-items-center rounded-xl bg-white text-dinas shadow-halus ring-1 ring-garis enabled:hover:bg-kertas disabled:opacity-40"
               >
                 <CaretLeft size={16} weight="bold" />
               </button>
@@ -350,7 +391,7 @@ export default function DataAbsensiPage() {
                 onClick={() => setHalaman(hal + 1)}
                 disabled={hal >= jumlahHalaman - 1}
                 aria-label="Halaman berikutnya"
-                className="grid size-10 place-items-center rounded-xl bg-white text-dinas shadow-halus ring-1 ring-garis disabled:opacity-40"
+                className="grid size-10 place-items-center rounded-xl bg-white text-dinas shadow-halus ring-1 ring-garis enabled:hover:bg-kertas disabled:opacity-40"
               >
                 <CaretRight size={16} weight="bold" />
               </button>
@@ -359,50 +400,34 @@ export default function DataAbsensiPage() {
         )}
       </div>
 
-      {!siap && !errorMuat && <p className="mt-6 text-[15px] text-redup">Memuat data…</p>}
+      {!siap && !errorMuat && (
+        <div className="mt-3">
+          <KerangkaTabel baris={8} />
+        </div>
+      )}
 
       {siap && tersaring.length === 0 && (
-        <div className="mt-3 rounded-[20px] bg-white px-6 py-8 text-[15px] text-redup shadow-halus ring-1 ring-garis">
-          {saring === 'semua'
-            ? 'Tidak ada absensi pada periode ini.'
-            : `Tidak ada absensi "${aturan.label.toLowerCase()}" pada periode ini.`}
+        <div className="mt-3">
+          <Kosong
+            ikon={ClipboardText}
+            judul={saring === 'semua' ? 'Belum ada absensi' : `Tidak ada absensi "${aturan.label.toLowerCase()}"`}
+            keterangan="Coba pilih periode lain atau satpam lain."
+          />
         </div>
       )}
 
       {siap && dipilih && (
-        <div className="mt-3 grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_340px]">
-          <TabelAbsensi kelompok={kelompok} dipilih={dipilih.id} onPilih={detail.pilih} />
+        <div className={`mt-3 grid grid-cols-1 items-start gap-6 ${lebar ? 'lg:grid-cols-[1fr_340px]' : ''}`}>
+          <TabelAbsensi kelompok={kelompok} dipilih={lebar ? dipilih.id : undefined} onPilih={lebar ? setDipilihId : setPopupId} />
           {/* Tabel bisa jauh lebih panjang dari panel; panel ikut terlihat saat digulir */}
-          <div ref={detail.ref} className="scroll-mt-28 lg:sticky lg:top-24">
-            <PanelDetail
-              nama={dipilih.nama}
-              shift={dipilih.nama_shift}
-              tanggal={formatTanggalPendek(dipilih.tanggal_dinas)}
-              status={statusRingkas(dipilih).teks}
-              nada={statusRingkas(dipilih).nada}
-              datang={{
-                jam: dipilih.jam_datang ? formatJam(dipilih.jam_datang) : null,
-                foto: dipilih.foto_datang ? (urlFoto[dipilih.foto_datang] ?? null) : null,
-                jarak: dipilih.jarak_datang,
-                akurasi: dipilih.akurasi_datang,
-              }}
-              pulang={{
-                jam: dipilih.jam_pulang ? formatJam(dipilih.jam_pulang) : null,
-                foto: dipilih.foto_pulang ? (urlFoto[dipilih.foto_pulang] ?? null) : null,
-                jarak: dipilih.jarak_pulang,
-                akurasi: dipilih.akurasi_pulang,
-              }}
-              radius={radius}
-              catatan={[dipilih.catatan, dipilih.dikoreksi && dipilih.alasan_koreksi ? `Dikoreksi admin: ${dipilih.alasan_koreksi}` : null]
-                .filter(Boolean)
-                .join('. ')}
-              onKoreksi={() => {
-                setInfo(null)
-                setDikoreksi(dipilih)
-              }}
-            />
-          </div>
+          {lebar && <div className="sticky top-24">{isiDetail(dipilih, false)}</div>}
         </div>
+      )}
+
+      {!lebar && barisPopup && (
+        <Lembar label={`Detail absensi ${barisPopup.nama}`} onTutup={() => setPopupId(null)}>
+          {isiDetail(barisPopup, true)}
+        </Lembar>
       )}
 
       {dikoreksi && (

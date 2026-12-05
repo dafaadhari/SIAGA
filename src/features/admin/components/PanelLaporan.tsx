@@ -18,7 +18,7 @@ const LABEL_FOTO: Record<ModeFoto, string> = {
 
 export interface AngkaPeriode {
   label: string
-  nilai: string
+  nilai: ReactNode
   nada?: 'awas' | 'bahaya'
 }
 
@@ -49,7 +49,7 @@ export function PanelLaporan(props: {
   const pop = props.popover ?? {}
   return (
     // Tidak overflow-hidden supaya popover filter tidak terpotong; cahaya dipotong lapisan sendiri
-    <section className="relative isolate rounded-[28px] bg-dinas text-white">
+    <section className="relative isolate z-10 rounded-[28px] bg-dinas text-white">
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[28px]" aria-hidden="true">
         <div className="absolute -top-28 -left-24 size-80 rounded-full bg-kuningan/25 blur-3xl" />
         <div className="absolute -right-24 -bottom-32 size-80 rounded-full bg-[#3b5a99]/45 blur-3xl" />
@@ -73,7 +73,7 @@ export function PanelLaporan(props: {
                   role="radio"
                   aria-checked={aktif}
                   onClick={() => props.onPreset(p.id)}
-                  className={`rounded-xl px-1 py-2 text-[13px] whitespace-nowrap sm:px-4 sm:text-[14px] ${aktif ? 'bg-white font-semibold text-dinas' : 'text-white/70 hover:text-white'}`}
+                  className={`rounded-xl px-1 py-2 text-[13px] whitespace-nowrap sm:px-4 sm:text-[14px] ${aktif ? 'bg-white font-semibold text-dinas' : 'text-white/70 hover:bg-white/[0.06] hover:text-white'}`}
                 >
                   {p.label}
                 </button>
@@ -85,7 +85,7 @@ export function PanelLaporan(props: {
             <button
               onClick={props.onRentang}
               aria-expanded={!!pop.rentang}
-              className="angka flex h-11 w-full items-center gap-2 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
+              className="angka flex h-11 w-full items-center gap-2 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10 hover:bg-white/[0.14]"
             >
               <CalendarBlank size={17} className="text-white/60" /> {props.rentang}
             </button>
@@ -96,7 +96,7 @@ export function PanelLaporan(props: {
             <button
               onClick={props.onSatpam}
               aria-expanded={!!pop.satpam}
-              className="flex h-11 w-full items-center justify-between gap-6 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10"
+              className="flex h-11 w-full items-center justify-between gap-6 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10 hover:bg-white/[0.14]"
             >
               {props.satpam} <CaretDown size={14} className="text-white/60" />
             </button>
@@ -108,7 +108,7 @@ export function PanelLaporan(props: {
               <button
                 onClick={props.onUnduh}
                 disabled={props.mengunduh || props.unduhNonaktif}
-                className="flex flex-1 items-center justify-center gap-2 pr-4 pl-4 text-[15px] font-semibold whitespace-nowrap disabled:opacity-70"
+                className="flex flex-1 items-center justify-center gap-2 pr-4 pl-4 text-[15px] font-semibold whitespace-nowrap enabled:hover:bg-white/15 disabled:opacity-70"
               >
                 <DownloadSimple size={18} weight="bold" /> {props.mengunduh ? (props.labelMengunduh ?? 'Menyiapkan…') : 'Unduh Excel'}
               </button>
@@ -116,7 +116,7 @@ export function PanelLaporan(props: {
                 onClick={props.onModeFoto}
                 disabled={props.mengunduh}
                 aria-expanded={!!pop.foto}
-                className="flex items-center gap-1.5 border-l border-dinas/15 pr-3 pl-3 text-[13px] font-medium whitespace-nowrap"
+                className="flex items-center gap-1.5 border-l border-dinas/15 pr-3 pl-3 text-[13px] font-medium whitespace-nowrap enabled:hover:bg-white/15"
                 aria-label="Pilih cara foto ditampilkan di Excel"
               >
                 {LABEL_FOTO[props.modeFoto]} <CaretDown size={13} weight="bold" />

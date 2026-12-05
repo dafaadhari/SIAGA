@@ -24,7 +24,7 @@ export function TinjauFoto(props: {
   return (
     <div className="flex min-h-screen flex-col bg-dinas">
       <header className="flex items-center justify-between px-4 py-3 text-white">
-        <button onClick={props.onBatal} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[15px] text-white/80">
+        <button onClick={props.onBatal} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[15px] text-white/80 hover:bg-white/10 hover:text-white">
           <X size={18} weight="bold" /> Batal
         </button>
         <h1 className="text-[15px] font-semibold">Absen {props.jenis === 'datang' ? 'Datang' : 'Pulang'}</h1>
@@ -67,14 +67,14 @@ export function TinjauFoto(props: {
         <div className="mt-5 grid grid-cols-[auto_1fr] gap-3">
           <button
             onClick={props.onUlangi}
-            className="flex h-14 items-center gap-2 rounded-2xl bg-kertas px-5 text-[15px] font-semibold text-dinas"
+            className="flex h-14 items-center gap-2 rounded-2xl bg-kertas px-5 text-[15px] font-semibold text-dinas hover:bg-[#e9ecf1] active:scale-[0.98]"
           >
             <ArrowCounterClockwise size={18} weight="bold" /> Ulangi
           </button>
           <button
             onClick={props.onKirim}
             disabled={props.mengirim}
-            className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-dinas text-[16px] font-semibold text-white disabled:opacity-60"
+            className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-dinas text-[16px] font-semibold text-white enabled:hover:bg-dinas-2 enabled:active:scale-[0.98] disabled:opacity-60"
           >
             <PaperPlaneTilt size={18} weight="fill" /> {props.mengirim ? 'Mengirim…' : props.pesanError ? 'Coba lagi' : 'Kirim absen'}
           </button>

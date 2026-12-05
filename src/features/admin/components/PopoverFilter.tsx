@@ -45,7 +45,7 @@ export function PopoverRentang(props: { dari: string; sampai: string; onTerapkan
       <button
         onClick={() => valid && props.onTerapkan(dari, sampai)}
         disabled={!valid}
-        className="mt-4 h-11 w-full rounded-xl bg-dinas text-[14px] font-semibold text-white disabled:opacity-50"
+        className="mt-4 h-11 w-full rounded-xl bg-dinas text-[14px] font-semibold text-white enabled:hover:bg-dinas-2 disabled:opacity-50"
       >
         Terapkan
       </button>

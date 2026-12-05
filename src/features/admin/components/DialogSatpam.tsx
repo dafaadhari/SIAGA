@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowsClockwise } from '@phosphor-icons/react'
 import { Dialog, kelasKolom, kelasTombolSekunder, kelasTombolUtama } from '../../../components/ui/Dialog'
+import { useKonfirmasi } from '../../../components/ui/Konfirmasi'
 import { buatPasswordAcak, type RingkasSatpam } from '../../../lib/satpam'
 import { formatJamShift } from '../../../lib/waktu'
 import type { Shift } from '../../../types/database'
@@ -44,7 +45,7 @@ function KolomPassword({ nilai, onUbah }: { nilai: string; onUbah: (v: string) =
       <button
         type="button"
         onClick={() => onUbah(buatPasswordAcak())}
-        className="grid size-11 shrink-0 place-items-center rounded-xl bg-kertas text-dinas"
+        className="grid size-11 shrink-0 place-items-center rounded-xl bg-kertas text-dinas hover:bg-[#e9ecf1]"
         aria-label="Buat password acak"
         title="Buat password acak"
       >
@@ -101,7 +102,13 @@ export function DialogTambahSatpam(props: {
         </Kolom>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Kolom label="No. REG/KTA">
-            <input value={nip} onChange={(e) => setNip(e.target.value)} inputMode="numeric" className={`angka ${kelasKolom}`} placeholder="2026020230" />
+            <input
+              value={nip}
+              onChange={(e) => setNip(e.target.value)}
+              inputMode="numeric"
+              className={`angka ${kelasKolom}`}
+              placeholder="2026020230"
+            />
           </Kolom>
           <Kolom label="Username login" catatan={usernameDiubah ? undefined : 'Otomatis sama dengan No. REG/KTA'}>
             <input
@@ -135,7 +142,11 @@ export function DialogTambahSatpam(props: {
           <button type="button" onClick={props.onTutup} className={kelasTombolSekunder}>
             Batal
           </button>
-          <button type="submit" disabled={menyimpan || !nama.trim() || usernameAkhir.length < 3 || password.length < 8} className={kelasTombolUtama}>
+          <button
+            type="submit"
+            disabled={menyimpan || !nama.trim() || usernameAkhir.length < 3 || password.length < 8}
+            className={kelasTombolUtama}
+          >
             {menyimpan ? 'Menyimpan…' : 'Tambah satpam'}
           </button>
         </div>
@@ -162,6 +173,7 @@ export function DialogUbahSatpam(props: {
   const [proses, setProses] = useState<'profil' | 'password' | 'aktif' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  const konfirmasi = useKonfirmasi()
 
   async function jalankan(jenis: 'profil' | 'password' | 'aktif', fn: () => Promise<void>, pesanBerhasil?: string) {
     setProses(jenis)
@@ -178,80 +190,100 @@ export function DialogUbahSatpam(props: {
   }
 
   return (
-    <Dialog judul={s.nama} keterangan={`Username login: ${s.username}`} onTutup={props.onTutup} lebar={520}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          jalankan('profil', () => props.onSimpanProfil({ nama, nip, no_hp: noHp, shift_id: shiftId }), 'Perubahan data sudah disimpan.')
-        }}
-        className="mt-5 space-y-4"
-      >
-        <Kolom label="Nama lengkap">
-          <input value={nama} onChange={(e) => setNama(e.target.value)} required className={kelasKolom} />
-        </Kolom>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Kolom label="No. REG/KTA">
-            <input value={nip} onChange={(e) => setNip(e.target.value)} inputMode="numeric" className={`angka ${kelasKolom}`} />
+    <>
+      <Dialog judul={s.nama} keterangan={`Username login: ${s.username}`} onTutup={props.onTutup} lebar={520}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            jalankan('profil', () => props.onSimpanProfil({ nama, nip, no_hp: noHp, shift_id: shiftId }), 'Perubahan data sudah disimpan.')
+          }}
+          className="mt-5 space-y-4"
+        >
+          <Kolom label="Nama lengkap">
+            <input value={nama} onChange={(e) => setNama(e.target.value)} required className={kelasKolom} />
           </Kolom>
-          <Kolom label="No. HP">
-            <input value={noHp} onChange={(e) => setNoHp(e.target.value)} inputMode="tel" className={`angka ${kelasKolom}`} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Kolom label="No. REG/KTA">
+              <input value={nip} onChange={(e) => setNip(e.target.value)} inputMode="numeric" className={`angka ${kelasKolom}`} />
+            </Kolom>
+            <Kolom label="No. HP">
+              <input value={noHp} onChange={(e) => setNoHp(e.target.value)} inputMode="tel" className={`angka ${kelasKolom}`} />
+            </Kolom>
+          </div>
+          <Kolom label="Shift">
+            <PilihShift shifts={props.shifts} nilai={shiftId} onUbah={setShiftId} />
           </Kolom>
-        </div>
-        <Kolom label="Shift">
-          <PilihShift shifts={props.shifts} nilai={shiftId} onUbah={setShiftId} />
-        </Kolom>
-        <div className="flex justify-end">
-          <button type="submit" disabled={proses != null || !nama.trim()} className={kelasTombolUtama}>
-            {proses === 'profil' ? 'Menyimpan…' : 'Simpan perubahan'}
-          </button>
-        </div>
-      </form>
+          <div className="flex justify-end">
+            <button type="submit" disabled={proses != null || !nama.trim()} className={kelasTombolUtama}>
+              {proses === 'profil' ? 'Menyimpan…' : 'Simpan perubahan'}
+            </button>
+          </div>
+        </form>
 
-      <div className="mt-5 border-t border-garis pt-5">
-        <p className="text-[14px] font-semibold text-dinas">Reset password</p>
-        <p className="mt-0.5 text-[13px] text-redup">Password lama langsung tidak berlaku. Berikan password baru ke satpam.</p>
-        <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <KolomPassword nilai={password} onUbah={setPassword} />
+        <div className="mt-5 border-t border-garis pt-5">
+          <p className="text-[14px] font-semibold text-dinas">Reset password</p>
+          <p className="mt-0.5 text-[13px] text-redup">Password lama langsung tidak berlaku. Berikan password baru ke satpam.</p>
+          <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <KolomPassword nilai={password} onUbah={setPassword} />
+            </div>
+            <button
+              type="button"
+              disabled={proses != null || password.length < 8}
+              onClick={async () => {
+                const ya = await konfirmasi.tanya({
+                  judul: `Ganti password ${s.nama}?`,
+                  pesan: 'Password lama langsung tidak berlaku. Pastikan password baru sudah dicatat untuk diberikan ke satpam.',
+                  ya: 'Ganti password',
+                })
+                if (ya) jalankan('password', () => props.onResetPassword(password), `Password ${s.nama} sudah diganti menjadi: ${password}`)
+              }}
+              className={kelasTombolSekunder}
+            >
+              {proses === 'password' ? 'Mengganti…' : 'Ganti password'}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-col gap-3 border-t border-garis pt-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div>
+            <p className="text-[14px] font-semibold text-dinas">{s.aktif ? 'Akun aktif' : 'Akun nonaktif'}</p>
+            <p className="mt-0.5 text-[13px] text-redup">
+              {s.aktif ? 'Nonaktifkan bila satpam tidak bertugas lagi. Riwayat absennya tetap tersimpan.' : 'Satpam ini tidak bisa login.'}
+            </p>
           </div>
           <button
             type="button"
-            disabled={proses != null || password.length < 8}
-            onClick={() =>
-              jalankan('password', () => props.onResetPassword(password), `Password ${s.nama} sudah diganti menjadi: ${password}`)
-            }
-            className={kelasTombolSekunder}
+            disabled={proses != null}
+            onClick={async () => {
+              const ya = await konfirmasi.tanya(
+                s.aktif
+                  ? {
+                      judul: `Nonaktifkan ${s.nama}?`,
+                      pesan: 'Satpam ini tidak bisa login sampai diaktifkan lagi. Riwayat absensinya tetap tersimpan.',
+                      ya: 'Nonaktifkan',
+                      nada: 'bahaya',
+                    }
+                  : { judul: `Aktifkan lagi ${s.nama}?`, pesan: 'Satpam ini bisa login dan absen lagi.', ya: 'Aktifkan' },
+              )
+              if (ya) jalankan('aktif', () => props.onSetAktif(!s.aktif))
+            }}
+            className={`h-11 shrink-0 rounded-xl px-5 text-[14px] font-semibold disabled:opacity-50 ${
+              s.aktif ? 'bg-bahaya-muda text-bahaya enabled:hover:bg-[#f3d3d5]' : 'bg-aman-muda text-aman enabled:hover:bg-[#d3e9dd]'
+            }`}
           >
-            {proses === 'password' ? 'Mengganti…' : 'Ganti password'}
+            {proses === 'aktif' ? 'Memproses…' : s.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}
           </button>
         </div>
-      </div>
 
-      <div className="mt-5 flex flex-col gap-3 border-t border-garis pt-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div>
-          <p className="text-[14px] font-semibold text-dinas">{s.aktif ? 'Akun aktif' : 'Akun nonaktif'}</p>
-          <p className="mt-0.5 text-[13px] text-redup">
-            {s.aktif ? 'Nonaktifkan bila satpam tidak bertugas lagi. Riwayat absennya tetap tersimpan.' : 'Satpam ini tidak bisa login.'}
+        <PesanError pesan={error} />
+        {info && (
+          <p role="status" className="mt-4 rounded-xl bg-aman-muda px-4 py-3 text-[14px] font-medium text-aman">
+            {info}
           </p>
-        </div>
-        <button
-          type="button"
-          disabled={proses != null}
-          onClick={() => jalankan('aktif', () => props.onSetAktif(!s.aktif))}
-          className={`h-11 shrink-0 rounded-xl px-5 text-[14px] font-semibold disabled:opacity-50 ${
-            s.aktif ? 'bg-bahaya-muda text-bahaya' : 'bg-aman-muda text-aman'
-          }`}
-        >
-          {proses === 'aktif' ? 'Memproses…' : s.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}
-        </button>
-      </div>
-
-      <PesanError pesan={error} />
-      {info && (
-        <p role="status" className="mt-4 rounded-xl bg-aman-muda px-4 py-3 text-[14px] font-medium text-aman">
-          {info}
-        </p>
-      )}
-    </Dialog>
+        )}
+      </Dialog>
+      {konfirmasi.elemen}
+    </>
   )
 }

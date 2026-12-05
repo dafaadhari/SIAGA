@@ -8,6 +8,7 @@ import { urlFotoBanyak } from '../../lib/absen'
 import { formatBulan, geserBulan, periodeBulan } from '../../lib/periode'
 import { statusRingkas } from '../../lib/status'
 import { formatJam, formatTanggalHari, tanggalWib } from '../../lib/waktu'
+import { Tulang } from '../../components/ui/Kerangka'
 import type { LaporanRow } from '../../types/database'
 
 /** F-07: riwayat absensi milik satpam sendiri, per bulan (RLS membatasi ke data sendiri) */
@@ -52,7 +53,7 @@ export default function RiwayatPage() {
       <header className="flex items-center gap-3">
         <Link
           to="/satpam"
-          className="grid size-11 place-items-center rounded-full bg-white text-dinas shadow-halus ring-1 ring-garis"
+          className="grid size-11 place-items-center rounded-full bg-white text-dinas shadow-halus ring-1 ring-garis hover:bg-kertas"
           aria-label="Kembali ke beranda"
         >
           <CaretLeft size={18} weight="bold" />
@@ -105,7 +106,19 @@ export default function RiwayatPage() {
 
       {/* Daftar hari dinas */}
       <section className="mt-4 overflow-hidden rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
-        {!rows && !error && <p className="px-5 py-5 text-[14px] text-redup">Memuat riwayat…</p>}
+        {!rows && !error && (
+          <div aria-hidden="true" className="divide-y divide-garis">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="px-5 py-4">
+                <div className="flex items-center justify-between">
+                  <Tulang className="h-4 w-24" />
+                  <Tulang className="h-6 w-24 rounded-full" />
+                </div>
+                <Tulang className="mt-2 h-3.5 w-52" />
+              </div>
+            ))}
+          </div>
+        )}
         {rows?.length === 0 && <p className="px-5 py-5 text-[14px] text-redup">Belum ada absensi di bulan ini.</p>}
         <ul className="divide-y divide-garis">
           {rows?.map((r) => {
@@ -143,7 +156,7 @@ export default function RiwayatPage() {
                               <img src={url} alt={`Foto absen ${k}`} className="aspect-[3/4] w-full object-cover" />
                             ) : (
                               <div className="grid aspect-[3/4] w-full place-items-center text-[12.5px] text-redup">
-                                {path ? 'Memuat foto…' : 'Tidak ada foto'}
+                                {path ? <Tulang className="absolute inset-0 rounded-none" /> : 'Tidak ada foto'}
                               </div>
                             )}
                             <figcaption

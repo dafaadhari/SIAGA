@@ -44,9 +44,11 @@ export function DialogKoreksi(props: {
   return (
     <dialog
       ref={ref}
-      onClose={props.onTutup}
+      // hanya penutupan dialog ini sendiri, bukan dialog lain yang bersarang di dalamnya
+      onClose={(e) => e.target === e.currentTarget && props.onTutup()}
+      onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       aria-labelledby="judul-koreksi"
-      className="m-auto w-[min(480px,calc(100vw-2rem))] rounded-[20px] bg-white p-0 text-tinta shadow-[0_24px_60px_rgb(22_35_63/0.25)] backdrop:bg-dinas/40 backdrop:backdrop-blur-sm"
+      className="dialog-siaga m-auto w-[min(480px,calc(100vw-2rem))] rounded-[20px] bg-white p-0 text-tinta shadow-[0_24px_60px_rgb(22_35_63/0.25)] backdrop:bg-dinas/40 backdrop:backdrop-blur-sm"
     >
       <form onSubmit={simpan} className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
@@ -61,7 +63,7 @@ export function DialogKoreksi(props: {
           <button
             type="button"
             onClick={() => ref.current?.close()}
-            className="-mt-1 -mr-2 grid size-9 place-items-center rounded-full text-redup hover:bg-kertas"
+            className="-mt-1 -mr-2 grid size-9 place-items-center rounded-full text-redup hover:bg-kertas hover:text-tinta"
             aria-label="Tutup"
           >
             <X size={18} />
@@ -103,13 +105,13 @@ export function DialogKoreksi(props: {
         )}
 
         <div className="mt-5 flex justify-end gap-3">
-          <button type="button" onClick={() => ref.current?.close()} className="h-11 rounded-xl bg-kertas px-5 text-[14px] font-semibold text-dinas">
+          <button type="button" onClick={() => ref.current?.close()} className="h-11 rounded-xl bg-kertas px-5 text-[14px] font-semibold text-dinas hover:bg-[#e9ecf1]">
             Batal
           </button>
           <button
             type="submit"
             disabled={menyimpan || !alasan.trim()}
-            className="h-11 rounded-xl bg-dinas px-5 text-[14px] font-semibold text-white disabled:opacity-50"
+            className="h-11 rounded-xl bg-dinas px-5 text-[14px] font-semibold text-white enabled:hover:bg-dinas-2 disabled:opacity-50"
           >
             {menyimpan ? 'Menyimpan…' : 'Simpan koreksi'}
           </button>

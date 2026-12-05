@@ -56,7 +56,7 @@ export function LayarBerhasil(props: {
         </div>
       </div>
 
-      <button onClick={props.onKembali} className="mt-auto h-14 rounded-2xl bg-dinas text-[16px] font-semibold text-white">
+      <button onClick={props.onKembali} className="mt-auto h-14 rounded-2xl bg-dinas text-[16px] font-semibold text-white hover:bg-dinas-2 active:scale-[0.98]">
         Kembali ke beranda
       </button>
     </div>

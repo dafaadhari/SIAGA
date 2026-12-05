@@ -128,7 +128,7 @@ export function LayarKamera(props: {
   return (
     <div className="mx-auto flex h-dvh max-w-md flex-col bg-dinas">
       <header className="flex items-center justify-between px-4 py-3 text-white">
-        <button onClick={props.onBatal} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[15px] text-white/80">
+        <button onClick={props.onBatal} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[15px] text-white/80 hover:bg-white/10 hover:text-white">
           <X size={18} weight="bold" /> Batal
         </button>
         <h1 className="text-[15px] font-semibold">Absen {props.jenis === 'datang' ? 'Datang' : 'Pulang'}</h1>
@@ -150,7 +150,7 @@ export function LayarKamera(props: {
                 <p className="text-[15px] font-medium text-white">{errorKamera}</p>
                 <button
                   onClick={() => setPercobaan((n) => n + 1)}
-                  className="mt-4 h-11 rounded-xl bg-white px-5 text-[15px] font-semibold text-dinas"
+                  className="mt-4 h-11 rounded-xl bg-white px-5 text-[15px] font-semibold text-dinas hover:bg-kertas"
                 >
                   Coba lagi
                 </button>
@@ -186,7 +186,7 @@ export function LayarKamera(props: {
           onClick={jepret}
           disabled={!bolehJepret}
           aria-label="Ambil foto"
-          className="size-[76px] rounded-full bg-white ring-4 ring-kuningan ring-offset-4 ring-offset-dinas transition-transform active:scale-95 disabled:opacity-35 motion-reduce:transition-none"
+          className="size-[76px] rounded-full bg-white ring-4 ring-kuningan ring-offset-4 ring-offset-dinas transition-transform enabled:hover:ring-[#cf9a3a] enabled:active:scale-95 disabled:opacity-35 motion-reduce:transition-none"
         />
       </div>
     </div>

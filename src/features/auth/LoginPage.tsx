@@ -101,7 +101,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setLihatPassword((v) => !v)}
-                className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-redup"
+                className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-redup hover:text-tinta"
                 aria-label={lihatPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                 aria-pressed={lihatPassword}
               >
@@ -119,7 +119,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={proses || !username.trim() || !password}
-            className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-dinas text-[16px] font-semibold text-white disabled:opacity-50"
+            className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-dinas text-[16px] font-semibold text-white enabled:hover:bg-dinas-2 enabled:active:scale-[0.99] disabled:opacity-50"
           >
             <SignIn size={19} weight="bold" />
             {proses ? 'Memeriksa…' : 'Masuk'}

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './features/auth/AuthProvider'
 import LoginPage from './features/auth/LoginPage'
 import { RequireRole } from './components/RequireRole'
+import { KerangkaAdmin } from './components/ui/Kerangka'
 import BerandaPage from './features/satpam/BerandaPage'
 import RiwayatPage from './features/satpam/RiwayatPage'
 
@@ -17,7 +18,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Suspense fallback={<div className="p-6 text-[15px] text-redup">Memuat…</div>}>
+        <Suspense fallback={<KerangkaAdmin />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
 

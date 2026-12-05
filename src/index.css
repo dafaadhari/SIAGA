@@ -53,3 +53,75 @@ body {
     transition: none !important;
   }
 }
+
+/*
+  Interaksi. Tailwind v4 tidak lagi memberi cursor: pointer pada <button>,
+  jadi diatur di sini untuk semua elemen yang bisa diklik.
+*/
+@layer base {
+  button:not(:disabled),
+  [role='button'],
+  [role='option'],
+  [role='radio'],
+  a[href],
+  select,
+  summary,
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='checkbox'],
+  input[type='radio'] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Perubahan warna saat hover/fokus terasa halus, bukan meloncat */
+  button,
+  a {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+}
+
+/* Pop-up (dialog & lembar detail) dan sidebar HP: muncul sebagai jawaban atas aksi pengguna */
+@keyframes muncul {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@keyframes naik {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes pudar {
+  from {
+    opacity: 0;
+  }
+}
+
+dialog.dialog-siaga[open] {
+  animation: muncul 180ms ease-out;
+}
+dialog.dialog-siaga[open]::backdrop {
+  animation: pudar 180ms ease-out;
+}
+/* Di HP, lembar detail naik dari bawah; di layar lebar muncul di tengah */
+@media (max-width: 639.98px) {
+  dialog.lembar-siaga[open] {
+    animation: naik 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@media (min-width: 640px) {
+  dialog.lembar-siaga[open] {
+    animation: muncul 180ms ease-out;
+  }
+}
+dialog.lembar-siaga[open]::backdrop {
+  animation: pudar 200ms ease-out;
+}

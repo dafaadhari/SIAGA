@@ -11,6 +11,8 @@ import { ambilDaftarShift } from '../../lib/satpam'
 import { ambilPosisi } from '../../lib/geo'
 import { NAMA_INSTANSI } from '../../lib/instansi'
 import type { Lokasi, Shift } from '../../types/database'
+import { Tulang } from '../../components/ui/Kerangka'
+import { useKonfirmasi } from '../../components/ui/Konfirmasi'
 
 const kartu = 'rounded-[20px] bg-white p-4 shadow-halus ring-1 ring-garis sm:p-6'
 // Isian di dalam tabel shift (tanpa margin atas & lebar penuh seperti kelasKolom)
@@ -85,7 +87,24 @@ export default function PengaturanPage() {
         </div>
       )}
 
-      {lokasi === undefined && !errorMuat && <p className="mt-6 text-[15px] text-redup">Memuat data…</p>}
+      {lokasi === undefined && !errorMuat && (
+        <section className={`${kartu} mt-6`} aria-hidden="true">
+          <Tulang className="h-5 w-32" />
+          <Tulang className="mt-2 h-3.5 w-full max-w-80" />
+          <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+            <Tulang className="h-[320px] rounded-2xl sm:h-[420px] lg:h-[520px]" />
+            <div className="space-y-5">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i}>
+                  <Tulang className="h-3.5 w-24" />
+                  <Tulang className="mt-2 h-11 w-full rounded-xl" />
+                </div>
+              ))}
+              <Tulang className="h-11 w-full rounded-xl" />
+            </div>
+          </div>
+        </section>
+      )}
       {lokasi === null && (
         <p className={`${kartu} mt-6 text-[15px] text-redup`}>Belum ada titik kantor. Jalankan supabase/seed.sql di SQL Editor Supabase.</p>
       )}
@@ -124,6 +143,7 @@ function KartuLokasi({ lokasi, onTersimpan }: { lokasi: Lokasi; onTersimpan: (l:
   const [menyimpan, setMenyimpan] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  const konfirmasiLokasi = useKonfirmasi()
 
   const pindah = useCallback((la: number, ln: number, pusatkan = false) => {
     setLat(la)
@@ -175,6 +195,12 @@ function KartuLokasi({ lokasi, onTersimpan }: { lokasi: Lokasi; onTersimpan: (l:
     mode !== lokasi.mode_luar_radius
 
   async function simpan() {
+    const ya = await konfirmasiLokasi.tanya({
+      judul: 'Simpan titik kantor?',
+      pesan: `Area absen semua satpam berubah ke titik ini dengan radius ${radiusAngka} m.`,
+      ya: 'Simpan lokasi',
+    })
+    if (!ya) return
     setMenyimpan(true)
     setError(null)
     setInfo(null)
@@ -265,7 +291,7 @@ function KartuLokasi({ lokasi, onTersimpan }: { lokasi: Lokasi; onTersimpan: (l:
                     role="radio"
                     aria-checked={aktif}
                     onClick={() => (setMode(m), setInfo(null))}
-                    className={`rounded-xl py-2 text-[14px] ${aktif ? 'bg-white font-semibold text-dinas shadow-halus ring-1 ring-garis' : 'text-redup'}`}
+                    className={`rounded-xl py-2 text-[14px] ${aktif ? 'bg-white font-semibold text-dinas shadow-halus ring-1 ring-garis' : 'text-redup hover:text-tinta'}`}
                   >
                     {m === 'tolak' ? 'Tolak' : 'Tandai'}
                   </button>
@@ -287,6 +313,7 @@ function KartuLokasi({ lokasi, onTersimpan }: { lokasi: Lokasi; onTersimpan: (l:
           </div>
         </div>
       </div>
+      {konfirmasiLokasi.elemen}
     </section>
   )
 }
@@ -301,6 +328,7 @@ function BarisShift({ shift, onTersimpan }: { shift: Shift; onTersimpan: (s: Shi
   const [menyimpan, setMenyimpan] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  const konfirmasiShift = useKonfirmasi()
 
   const berubah =
     nama.trim() !== shift.nama ||
@@ -318,6 +346,12 @@ function BarisShift({ shift, onTersimpan }: { shift: Shift; onTersimpan: (s: Shi
   }
 
   async function simpan() {
+    const ya = await konfirmasiShift.tanya({
+      judul: `Simpan shift ${nama.trim() || shift.nama}?`,
+      pesan: `Jam ${mulai}–${selesai}${lintasHari ? ' (selesai besoknya)' : ''}, toleransi ${toleransi} menit. Berlaku untuk absen berikutnya.`,
+      ya: 'Simpan shift',
+    })
+    if (!ya) return
     setMenyimpan(true)
     setError(null)
     setInfo(null)
@@ -374,6 +408,7 @@ function BarisShift({ shift, onTersimpan }: { shift: Shift; onTersimpan: (s: Shi
           <Pesan error={error} info={info} />
         </div>
       )}
+      {konfirmasiShift.elemen}
     </div>
   )
 }

@@ -14,7 +14,7 @@ export function TombolAbsen(props: {
           <button
             onClick={props.onClick}
             disabled={props.disabled}
-            className="flex h-16 w-full items-center justify-between rounded-[20px] bg-dinas pr-2 pl-6 text-white disabled:opacity-50"
+            className="flex h-16 w-full items-center justify-between rounded-[20px] bg-dinas pr-2 pl-6 text-white enabled:hover:bg-dinas-2 enabled:active:scale-[0.99] disabled:opacity-50"
           >
             <span className="text-left">
               <span className="block text-[17px] font-semibold">Absen {props.jenis === 'datang' ? 'Datang' : 'Pulang'}</span>

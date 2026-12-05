@@ -6,7 +6,9 @@ import { RingkasanHariIni } from './components/RingkasanHariIni'
 import { TabelAbsensi, type KelompokShift } from './components/TabelAbsensi'
 import { PanelDetail } from './components/PanelDetail'
 import { DialogKoreksi } from './components/DialogKoreksi'
-import { useGulirKeDetail } from './components/useGulirKeDetail'
+import { KerangkaPanel, KerangkaTabel } from '../../components/ui/Kerangka'
+import { Lembar } from '../../components/ui/Lembar'
+import { useLayarLebar } from '../../components/ui/useLayarLebar'
 import {
   ambilDataDashboard,
   hitungRingkasan,
@@ -35,7 +37,9 @@ export default function DashboardPage() {
   const [errorMuat, setErrorMuat] = useState<string | null>(null)
   const [langsung, setLangsung] = useState(false)
   const [dipilihId, setDipilihId] = useState<string | null>(null)
-  const detail = useGulirKeDetail(setDipilihId)
+  // HP & tablet: detail tampil sebagai pop-up, bukan di samping tabel
+  const lebar = useLayarLebar()
+  const [popupId, setPopupId] = useState<string | null>(null)
   const [dikoreksi, setDikoreksi] = useState<LaporanRow | null>(null)
 
   const muat = useCallback(async () => {
@@ -77,6 +81,7 @@ export default function DashboardPage() {
   const kelompok = data ? kelompokkanPerShift(data, sekarang) : []
   const semua = kelompok.flatMap((k) => k.rows)
   const dipilih = semua.find((r) => r.id === dipilihId) ?? semua[0] ?? null
+  const barisPopup = popupId ? (semua.find((r) => r.id === popupId) ?? null) : null
   const angka = hitungRingkasan(semua)
   const berjalan = data ? shiftBerjalan(data.shifts, sekarang) : null
 
@@ -120,23 +125,58 @@ export default function DashboardPage() {
         }
   }
 
+  function isiDetail(r: LaporanRow, dalamPopup: boolean) {
+    return (
+      <PanelDetail
+        dalamPopup={dalamPopup}
+        nama={r.nama}
+        shift={r.nama_shift}
+        tanggal={formatTanggalPendek(r.tanggal_dinas)}
+        status={statusRingkas(r).teks}
+        nada={statusRingkas(r).nada}
+        datang={{
+          jam: r.jam_datang ? formatJam(r.jam_datang) : null,
+          foto: r.foto_datang ? (urlFoto[r.foto_datang] ?? null) : null,
+          jarak: r.jarak_datang,
+          akurasi: r.akurasi_datang,
+        }}
+        pulang={{
+          jam: r.jam_pulang ? formatJam(r.jam_pulang) : null,
+          foto: r.foto_pulang ? (urlFoto[r.foto_pulang] ?? null) : null,
+          jarak: r.jarak_pulang,
+          akurasi: r.akurasi_pulang,
+        }}
+        radius={data?.lokasi?.radius_meter ?? 0}
+        catatan={[r.catatan, r.dikoreksi && r.alasan_koreksi ? `Dikoreksi admin: ${r.alasan_koreksi}` : null].filter(Boolean).join('. ')}
+        onKoreksi={() => {
+          setPopupId(null)
+          setDikoreksi(r)
+        }}
+      />
+    )
+  }
+
   return (
     <AdminLayout aktif="ringkasan" namaAdmin={profil?.nama ?? 'Admin'} instansi={NAMA_INSTANSI} onKeluar={keluarAkun}>
-      <RingkasanHariIni
-        tanggal={formatTanggalPanjang(sekarang)}
-        jam={formatJam(sekarang)}
-        namaShift={ringkasShift.nama}
-        jamShift={ringkasShift.jam}
-        progres={ringkasShift.progres}
-        sisa={ringkasShift.sisa}
-        judulShift={ringkasShift.judul}
-        angka={[
-          { label: 'Sedang bertugas', nilai: angka.sedangBertugas },
-          { label: 'Sudah absen datang', nilai: angka.sudahDatang },
-          { label: 'Terlambat', nilai: angka.terlambat, nada: 'awas' },
-          { label: 'Tidak absen pulang', nilai: angka.tidakAbsenPulang, nada: 'bahaya' },
-        ]}
-      />
+      {!data && !errorMuat ? (
+        <KerangkaPanel sel={4} filter={false} />
+      ) : (
+        <RingkasanHariIni
+          tanggal={formatTanggalPanjang(sekarang)}
+          jam={formatJam(sekarang)}
+          namaShift={ringkasShift.nama}
+          jamShift={ringkasShift.jam}
+          progres={ringkasShift.progres}
+          sisa={ringkasShift.sisa}
+          judulShift={ringkasShift.judul}
+          angka={[
+            { label: 'Sedang bertugas', nilai: angka.sedangBertugas },
+            { label: 'Sudah absen datang', nilai: angka.sudahDatang },
+            { label: 'Terlambat', nilai: angka.terlambat, nada: 'awas' },
+            { label: 'Tidak absen pulang', nilai: angka.tidakAbsenPulang, nada: 'bahaya' },
+          ]}
+        />
+      )}
 
       <div className="mt-8 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <h1 className="text-[20px] leading-tight font-semibold tracking-[-0.025em] text-dinas sm:text-[24px]">Absensi hari dinas ini</h1>
@@ -161,49 +201,29 @@ export default function DashboardPage() {
       {errorMuat && (
         <div role="alert" className="mt-4 flex items-center justify-between gap-4 rounded-[20px] bg-bahaya-muda px-5 py-4">
           <p className="text-[14px] font-medium text-bahaya">Data gagal dimuat: {errorMuat}</p>
-          <button onClick={muat} className="h-10 shrink-0 rounded-xl bg-white px-4 text-[14px] font-semibold text-dinas">
+          <button onClick={muat} className="h-10 shrink-0 rounded-xl bg-white px-4 text-[14px] font-semibold text-dinas hover:bg-kertas">
             Coba lagi
           </button>
         </div>
       )}
 
-      {!data && !errorMuat && <p className="mt-6 text-[15px] text-redup">Memuat data…</p>}
+      {!data && !errorMuat && (
+        <div className="mt-4">
+          <KerangkaTabel baris={5} />
+        </div>
+      )}
 
       {data && (
-        <div className={`mt-4 grid items-stretch gap-6 grid-cols-1 ${dipilih ? 'lg:grid-cols-[1fr_340px]' : ''}`}>
-          <TabelAbsensi kelompok={kelompokTabel} dipilih={dipilih?.id} onPilih={detail.pilih} />
-          {dipilih && (
-            <div ref={detail.ref} className="scroll-mt-28">
-              <PanelDetail
-                nama={dipilih.nama}
-                shift={dipilih.nama_shift}
-                tanggal={formatTanggalPendek(dipilih.tanggal_dinas)}
-                status={statusRingkas(dipilih).teks}
-                nada={statusRingkas(dipilih).nada}
-                datang={{
-                  jam: dipilih.jam_datang ? formatJam(dipilih.jam_datang) : null,
-                  foto: dipilih.foto_datang ? (urlFoto[dipilih.foto_datang] ?? null) : null,
-                  jarak: dipilih.jarak_datang,
-                  akurasi: dipilih.akurasi_datang,
-                }}
-                pulang={{
-                  jam: dipilih.jam_pulang ? formatJam(dipilih.jam_pulang) : null,
-                  foto: dipilih.foto_pulang ? (urlFoto[dipilih.foto_pulang] ?? null) : null,
-                  jarak: dipilih.jarak_pulang,
-                  akurasi: dipilih.akurasi_pulang,
-                }}
-                radius={data.lokasi?.radius_meter ?? 0}
-                catatan={[
-                  dipilih.catatan,
-                  dipilih.dikoreksi && dipilih.alasan_koreksi ? `Dikoreksi admin: ${dipilih.alasan_koreksi}` : null,
-                ]
-                  .filter(Boolean)
-                  .join('. ')}
-                onKoreksi={() => setDikoreksi(dipilih)}
-              />
-            </div>
-          )}
+        <div className={`mt-4 grid grid-cols-1 items-stretch gap-6 ${lebar && dipilih ? 'lg:grid-cols-[1fr_340px]' : ''}`}>
+          <TabelAbsensi kelompok={kelompokTabel} dipilih={lebar ? dipilih?.id : undefined} onPilih={lebar ? setDipilihId : setPopupId} />
+          {lebar && dipilih && isiDetail(dipilih, false)}
         </div>
+      )}
+
+      {!lebar && barisPopup && (
+        <Lembar label={`Detail absensi ${barisPopup.nama}`} onTutup={() => setPopupId(null)}>
+          {isiDetail(barisPopup, true)}
+        </Lembar>
       )}
 
       {dikoreksi && (

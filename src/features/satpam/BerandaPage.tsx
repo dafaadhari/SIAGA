@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CaretRight, SignOut } from '@phosphor-icons/react'
 import { Emblem } from '../../components/ui/Emblem'
+import { KerangkaSatpam } from '../../components/ui/Kerangka'
+import { useKonfirmasi } from '../../components/ui/Konfirmasi'
 import type { NadaStatus } from '../../components/ui/StatusBadge'
 import { useAuth } from '../auth/AuthProvider'
 import { KartuDinas } from './components/KartuDinas'
@@ -59,6 +61,7 @@ export default function BerandaPage() {
   const pathDatang = keadaan?.absensi?.foto_datang ?? null
   const pathPulang = keadaan?.absensi?.foto_pulang ?? null
   const [fotoKecil, setFotoKecil] = useState<Record<string, string>>({})
+  const konfirmasi = useKonfirmasi()
   useEffect(() => {
     for (const path of [pathDatang, pathPulang]) {
       if (!path) continue
@@ -67,6 +70,13 @@ export default function BerandaPage() {
   }, [pathDatang, pathPulang])
 
   async function keluarAkun() {
+    const ya = await konfirmasi.tanya({
+      judul: 'Keluar dari SIAGA?',
+      pesan: 'Anda perlu masuk lagi dengan No. REG/KTA dan password untuk absen berikutnya.',
+      ya: 'Keluar',
+      nada: 'bahaya',
+    })
+    if (!ya) return
     await keluar()
     navigate('/login', { replace: true })
   }
@@ -160,6 +170,9 @@ export default function BerandaPage() {
 
   // ---------- Beranda ----------
 
+  // Kerangka saat data pertama dimuat (bukan teks "Memuat")
+  if (!status && !errorMuat) return <KerangkaSatpam />
+
   const jamDetik = formatJamDetik(sekarang)
   const kartu = isiKartu(status, keadaan)
   const tombol = isiTombol(status, keadaan, sekarang)
@@ -179,7 +192,7 @@ export default function BerandaPage() {
         </div>
         <button
           onClick={keluarAkun}
-          className="grid size-11 place-items-center rounded-full bg-white text-redup shadow-halus ring-1 ring-garis"
+          className="grid size-11 place-items-center rounded-full bg-white text-redup shadow-halus ring-1 ring-garis hover:bg-kertas hover:text-bahaya"
           aria-label="Keluar"
         >
           <SignOut size={18} />
@@ -191,7 +204,7 @@ export default function BerandaPage() {
           <div role="alert" className="rounded-[20px] bg-white p-5 shadow-halus ring-1 ring-garis">
             <p className="text-[15px] font-semibold text-bahaya">Data belum termuat</p>
             <p className="mt-1 text-[14px] text-redup">{errorMuat}</p>
-            <button onClick={muat} className="mt-4 h-11 rounded-xl bg-kertas px-5 text-[15px] font-semibold text-dinas">
+            <button onClick={muat} className="mt-4 h-11 rounded-xl bg-kertas px-5 text-[15px] font-semibold text-dinas hover:bg-[#e9ecf1]">
               Coba lagi
             </button>
           </div>
@@ -225,7 +238,7 @@ export default function BerandaPage() {
           ]}
         />
 
-        <Link to="/satpam/riwayat" className="flex min-h-11 items-center justify-between px-1 py-2 text-[15px] font-medium text-dinas">
+        <Link to="/satpam/riwayat" className="-mx-1 flex min-h-11 items-center justify-between rounded-xl px-2 py-2 text-[15px] font-medium text-dinas hover:bg-white">
           Riwayat absensi saya <CaretRight size={18} className="text-redup" />
         </Link>
       </div>
@@ -238,6 +251,7 @@ export default function BerandaPage() {
           onClick={() => mulaiAbsen(tombol.jenis)}
         />
       )}
+      {konfirmasi.elemen}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { AdminLayout } from './components/AdminLayout'
 import { DialogTambahSatpam, DialogUbahSatpam } from './components/DialogSatpam'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { Tulang } from '../../components/ui/Kerangka'
 import {
   ambilDaftarSatpam,
   ambilDaftarShift,
@@ -68,7 +69,7 @@ export default function KelolaSatpamPage() {
   tampil.sort((a, b) => Number(b.aktif) - Number(a.aktif) || a.nama.localeCompare(b.nama))
 
   const aktif = (daftar ?? []).filter((s) => s.aktif)
-  const nilai = (n: number) => (daftar ? String(n) : '…')
+  const nilai = (n: number) => (daftar ? String(n) : <Tulang gelap className="mt-0.5 h-6 w-10" />)
   const angka = [
     { label: 'Satpam aktif', nilai: nilai(aktif.length), warna: 'text-white' },
     ...shifts.map((sh) => ({ label: `Shift ${sh.nama}`, nilai: nilai(aktif.filter((s) => s.shift_id === sh.id).length), warna: 'text-white' })),
@@ -91,7 +92,7 @@ export default function KelolaSatpamPage() {
           </div>
           <button
             onClick={() => setTambah(true)}
-            className="flex h-11 items-center justify-center gap-2 self-stretch rounded-2xl bg-white px-5 sm:self-auto text-[15px] font-semibold text-dinas"
+            className="flex h-11 items-center justify-center gap-2 self-stretch rounded-2xl bg-white px-5 hover:bg-kertas active:scale-[0.98] sm:self-auto text-[15px] font-semibold text-dinas"
           >
             <UserPlus size={18} weight="bold" /> Tambah satpam
           </button>
@@ -113,7 +114,7 @@ export default function KelolaSatpamPage() {
       {error && (
         <div role="alert" className="mt-4 flex items-center justify-between gap-4 rounded-[20px] bg-bahaya-muda px-5 py-4">
           <p className="text-[14px] font-medium text-bahaya">Data gagal dimuat: {error}</p>
-          <button onClick={muat} className="h-10 shrink-0 rounded-xl bg-white px-4 text-[14px] font-semibold text-dinas">
+          <button onClick={muat} className="h-10 shrink-0 rounded-xl bg-white px-4 text-[14px] font-semibold text-dinas hover:bg-kertas">
             Coba lagi
           </button>
         </div>
@@ -153,13 +154,26 @@ export default function KelolaSatpamPage() {
             </tr>
           </thead>
           <tbody className="[&>tr]:border-t [&>tr]:border-garis">
-            {!daftar && !error && (
-              <tr>
-                <td colSpan={6} className="px-6 py-6 text-redup">
-                  Memuat data…
-                </td>
-              </tr>
-            )}
+            {!daftar &&
+              !error &&
+              Array.from({ length: 7 }, (_, i) => (
+                <tr key={i} aria-hidden="true">
+                  <td className="px-6 py-3">
+                    <div className="flex items-center gap-3">
+                      <Tulang className="size-9 shrink-0 rounded-full" />
+                      <div>
+                        <Tulang className="h-4 w-36" />
+                        <Tulang className="mt-1.5 h-3 w-20" />
+                      </div>
+                    </div>
+                  </td>
+                  {['w-24', 'w-32', 'w-24', 'w-14 rounded-full', 'w-16 ml-auto'].map((w, k) => (
+                    <td key={k} className="px-4 py-3">
+                      <Tulang className={`h-4 ${w}`} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
             {daftar && tampil.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-6 py-6 text-redup">
