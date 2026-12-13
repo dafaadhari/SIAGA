@@ -1,5 +1,5 @@
 import { BUCKET_FOTO, supabase } from './supabase'
-import type { Absensi, JenisAbsen, StatusSaya } from '../types/database'
+import type { Absensi, JenisAbsen, JenisFoto, StatusSaya } from '../types/database'
 import type { Posisi } from './geo'
 import { sinkronWaktuServer, tanggalWib } from './waktu'
 
@@ -24,17 +24,7 @@ export async function kirimAbsen(params: {
   posisi: Posisi
   catatan?: string
 }): Promise<Absensi> {
-  const { data: sesi } = await supabase.auth.getUser()
-  const uid = sesi.user?.id
-  if (!uid) throw new Error('Sesi login habis, silakan login ulang')
-
-  const path = `${uid}/${tanggalWib()}-${params.jenis}-${crypto.randomUUID().slice(0, 8)}.jpg`
-
-  const upload = await supabase.storage.from(BUCKET_FOTO).upload(path, params.foto, {
-    contentType: 'image/jpeg',
-    upsert: false,
-  })
-  if (upload.error) throw new Error(`Gagal mengunggah foto: ${upload.error.message}`)
+  const path = await unggahFoto(params.jenis, params.foto)
 
   const { data, error } = await supabase.rpc('absen', {
     p_jenis: params.jenis,
@@ -45,6 +35,44 @@ export async function kirimAbsen(params: {
     p_catatan: params.catatan ?? null,
   })
   if (error) throw new Error(error.message)
+  return data as Absensi
+}
+
+/** Upload ke folder milik user: <user_id>/<tanggal>-<jenis>-<acak>.jpg */
+async function unggahFoto(jenis: JenisFoto, foto: Blob): Promise<string> {
+  const { data: sesi } = await supabase.auth.getUser()
+  const uid = sesi.user?.id
+  if (!uid) throw new Error('Sesi login habis, silakan login ulang')
+
+  const path = `${uid}/${tanggalWib()}-${jenis}-${crypto.randomUUID().slice(0, 8)}.jpg`
+  const upload = await supabase.storage.from(BUCKET_FOTO).upload(path, foto, {
+    contentType: 'image/jpeg',
+    upsert: false,
+  })
+  if (upload.error) throw new Error(`Gagal mengunggah foto: ${upload.error.message}`)
+  return path
+}
+
+/**
+ * Foto kegiatan: sekali per hari dinas, saat sedang bertugas.
+ * Jam dicatat server (RPC foto_kegiatan); lokasi dicatat, bukan syarat radius.
+ */
+export async function kirimFotoKegiatan(params: { foto: Blob; posisi: Posisi | null; catatan?: string }): Promise<Absensi> {
+  const path = await unggahFoto('kegiatan', params.foto)
+  const { data, error } = await supabase.rpc('foto_kegiatan', {
+    p_foto_path: path,
+    p_lat: params.posisi?.lat ?? null,
+    p_lng: params.posisi?.lng ?? null,
+    p_akurasi: params.posisi?.akurasi ?? null,
+    p_catatan: params.catatan ?? null,
+  })
+  if (error) {
+    // RPC belum ada = migration 20261213000000_kegiatan_penilaian.sql belum dijalankan
+    if (/foto_kegiatan/.test(error.message) && /(schema cache|does not exist)/.test(error.message)) {
+      throw new Error('Fitur foto kegiatan belum aktif di server. Hubungi admin.')
+    }
+    throw new Error(error.message)
+  }
   return data as Absensi
 }
 

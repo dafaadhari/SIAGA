@@ -72,7 +72,7 @@ export default function LaporanPage() {
   useEffect(() => {
     const paths = (rows ?? [])
       .slice(0, JUMLAH_PRATINJAU)
-      .map((r) => r.foto_datang)
+      .flatMap((r) => [r.foto_datang, r.foto_kegiatan])
       .filter((p): p is string => !!p)
     if (paths.length) urlFotoBanyak(paths).then((u) => setUrlFoto((lama) => ({ ...lama, ...u })))
   }, [rows])
@@ -218,10 +218,10 @@ export default function LaporanPage() {
 
       {/* Kolom seperti Excel: di layar sempit tabel digeser ke samping di dalam kartu */}
       <div className="relative mt-3 overflow-x-auto rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
-        <table className="w-full min-w-[900px] text-left text-[14px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
+        <table className="w-full min-w-[980px] text-left text-[14px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
           <thead className="text-[13px] text-redup">
             <tr>
-              {['No', 'Nama', 'Tanggal', 'Shift', 'Datang', 'Pulang', 'Foto', 'Status', 'Keterangan'].map((h) => (
+              {['No', 'Nama', 'Tanggal', 'Shift', 'Datang', 'Pulang', 'Foto', 'Kegiatan', 'Status', 'Keterangan'].map((h) => (
                 <th key={h} className="px-5 pt-4 pb-3 font-medium">
                   {h}
                 </th>
@@ -232,7 +232,7 @@ export default function LaporanPage() {
             {!siap &&
               Array.from({ length: 8 }, (_, i) => (
                 <tr key={i} aria-hidden="true">
-                  {['w-5', 'w-28', 'w-20', 'w-12', 'w-10', 'w-10', 'w-8 rounded-full', 'w-24', 'w-20'].map((w, k) => (
+                  {['w-5', 'w-28', 'w-20', 'w-12', 'w-10', 'w-10', 'w-8 rounded-full', 'w-8 rounded-lg', 'w-24', 'w-20'].map((w, k) => (
                     <td key={k} className="px-5 py-3">
                       <Tulang className={`h-4 ${w}`} />
                     </td>
@@ -241,7 +241,7 @@ export default function LaporanPage() {
               ))}
             {siap && rows.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-5 py-6 text-redup">
+                <td colSpan={10} className="px-5 py-6 text-redup">
                   Tidak ada absensi pada periode ini.
                 </td>
               </tr>
@@ -250,6 +250,7 @@ export default function LaporanPage() {
               pratinjau.map((r, i) => {
                 const s = statusRingkas(r)
                 const foto = r.foto_datang ? urlFoto[r.foto_datang] : null
+                const fotoKegiatan = r.foto_kegiatan ? urlFoto[r.foto_kegiatan] : null
                 const ket = [r.catatan, r.dikoreksi ? 'Dikoreksi admin' : null].filter(Boolean).join('; ')
                 return (
                   <tr key={r.id}>
@@ -263,7 +264,19 @@ export default function LaporanPage() {
                       {foto ? <img src={foto} alt="" className="size-8 rounded-full bg-kertas object-cover" /> : <span className="text-redup">-</span>}
                     </td>
                     <td className="px-5 py-2.5">
+                      {fotoKegiatan ? (
+                        <img src={fotoKegiatan} alt="" title={r.catatan_kegiatan ?? undefined} className="size-8 rounded-lg bg-kertas object-cover" />
+                      ) : (
+                        <span className="text-redup">-</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-2">
                       <StatusBadge nada={s.nada}>{s.teks}</StatusBadge>
+                      {r.jam_datang && (
+                        <span className="mt-1 block pl-1 text-[12.5px] text-redup">
+                          {formatJam(r.jam_datang)} – {r.jam_pulang ? formatJam(r.jam_pulang) : 'belum pulang'}
+                        </span>
+                      )}
                     </td>
                     <td className="px-5 py-2.5 text-redup">{ket}</td>
                   </tr>

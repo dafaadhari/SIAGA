@@ -6,6 +6,8 @@ export type StatusDatang = 'tepat_waktu' | 'terlambat'
 export type StatusPulang = 'tepat_waktu' | 'pulang_cepat'
 export type StatusKehadiran = 'tidak_hadir' | 'tidak_absen_pulang' | 'sedang_bertugas' | 'selesai'
 export type JenisAbsen = 'datang' | 'pulang'
+/** Jenis foto yang diambil satpam: dua absen + satu foto kegiatan per hari dinas */
+export type JenisFoto = JenisAbsen | 'kegiatan'
 
 export interface Shift {
   id: number
@@ -65,6 +67,14 @@ export interface Absensi {
   akurasi_pulang: number | null
   jarak_pulang: number | null
   luar_radius_pulang: boolean
+  // Foto kegiatan (sekali per hari dinas, lewat RPC foto_kegiatan)
+  jam_kegiatan: string | null
+  foto_kegiatan: string | null
+  lat_kegiatan: number | null
+  lng_kegiatan: number | null
+  akurasi_kegiatan: number | null
+  jarak_kegiatan: number | null
+  catatan_kegiatan: string | null
   status_datang: StatusDatang | null
   menit_terlambat: number
   status_pulang: StatusPulang | null
@@ -74,6 +84,22 @@ export interface Absensi {
   alasan_koreksi: string | null
   created_at: string
   updated_at: string
+}
+
+export type HasilPenilaian = 'layak' | 'tidak_layak'
+export type JenisPeriodePenilaian = 'minggu' | 'bulan' | 'tahun'
+
+/** Kualifikasi lanjut kontrak, dinilai admin per periode */
+export interface Penilaian {
+  id: string
+  user_id: string
+  jenis_periode: JenisPeriodePenilaian
+  dari: string
+  sampai: string
+  hasil: HasilPenilaian
+  catatan: string | null
+  dinilai_oleh: string | null
+  dinilai_pada: string
 }
 
 /** Baris dari view v_laporan_absensi */

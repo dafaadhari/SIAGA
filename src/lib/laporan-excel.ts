@@ -51,6 +51,7 @@ export async function buatLaporanExcel(opsi: OpsiLaporan): Promise<Blob> {
     ...(pakaiFoto ? [{ header: 'Foto Datang', key: 'foto_datang', width: 14 }] : []),
     { header: 'Jam Pulang', key: 'jam_pulang', width: 11 },
     ...(pakaiFoto ? [{ header: 'Foto Pulang', key: 'foto_pulang', width: 14 }] : []),
+    ...(pakaiFoto ? [{ header: 'Foto Kegiatan', key: 'foto_kegiatan', width: 14 }] : []),
     { header: 'Status', key: 'status', width: 34 },
     { header: 'Keterangan', key: 'ket', width: 26 },
   ]
@@ -85,12 +86,13 @@ export async function buatLaporanExcel(opsi: OpsiLaporan): Promise<Blob> {
   // URL foto (signed) untuk gambar/tautan
   let urlPeta: Record<string, string> = {}
   if (pakaiFoto) {
-    const paths = rows.flatMap((r) => [r.foto_datang, r.foto_pulang]).filter((p): p is string => !!p)
+    const paths = rows.flatMap((r) => [r.foto_datang, r.foto_pulang, r.foto_kegiatan]).filter((p): p is string => !!p)
     urlPeta = await urlFotoBanyak(paths, modeFoto === 'tautan' ? 60 * 60 * 24 * 7 : 60 * 10)
   }
 
   const kolFotoDatang = kolom.findIndex((k) => k.key === 'foto_datang') // 0-based
   const kolFotoPulang = kolom.findIndex((k) => k.key === 'foto_pulang')
+  const kolFotoKegiatan = kolom.findIndex((k) => k.key === 'foto_kegiatan')
 
   const tugasFoto: { path: string; row: number; col: number }[] = []
 
@@ -104,13 +106,17 @@ export async function buatLaporanExcel(opsi: OpsiLaporan): Promise<Blob> {
     row.getCell('jam_datang').value = formatJam(r.jam_datang)
     row.getCell('jam_pulang').value = formatJam(r.jam_pulang)
     row.getCell('status').value = labelStatus(r)
-    row.getCell('ket').value = [r.catatan, r.dikoreksi ? `Dikoreksi admin${r.alasan_koreksi ? `: ${r.alasan_koreksi}` : ''}` : null]
+    row.getCell('ket').value = [
+      r.catatan,
+      r.jam_kegiatan ? `Kegiatan ${formatJam(r.jam_kegiatan)}${r.catatan_kegiatan ? `: ${r.catatan_kegiatan}` : ''}` : null,
+      r.dikoreksi ? `Dikoreksi admin${r.alasan_koreksi ? `: ${r.alasan_koreksi}` : ''}` : null]
       .filter(Boolean)
       .join('; ')
 
     for (const [key, path, col] of [
       ['foto_datang', r.foto_datang, kolFotoDatang],
       ['foto_pulang', r.foto_pulang, kolFotoPulang],
+      ['foto_kegiatan', r.foto_kegiatan, kolFotoKegiatan],
     ] as const) {
       if (!pakaiFoto || col < 0) continue
       const url = path ? urlPeta[path] : undefined
@@ -187,6 +193,7 @@ export async function buatLaporanExcel(opsi: OpsiLaporan): Promise<Blob> {
     { header: 'Pulang Cepat', key: 'pulang_cepat', width: 13 },
     { header: 'Tidak Absen Pulang', key: 'tidak_absen_pulang', width: 18 },
     { header: 'Tidak Hadir', key: 'tidak_hadir', width: 11 },
+    { header: 'Foto Kegiatan', key: 'kegiatan', width: 13 },
     { header: '% Hadir', key: 'persen_hadir', width: 9 },
   ]
   wr.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }

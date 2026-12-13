@@ -2,11 +2,11 @@ import { Check } from '@phosphor-icons/react'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { labelDatang, labelPulang } from '../../../lib/status'
 import { formatJam, formatTanggalPanjang } from '../../../lib/waktu'
-import type { Absensi } from '../../../types/database'
+import type { Absensi, JenisFoto } from '../../../types/database'
 
 /** Konfirmasi setelah absen tercatat. Jam diambil dari baris yang dikembalikan RPC (jam server). */
 export function LayarBerhasil(props: {
-  jenis: 'datang' | 'pulang'
+  jenis: JenisFoto
   absensi: Absensi
   fotoUrl: string
   namaShift: string
@@ -14,12 +14,13 @@ export function LayarBerhasil(props: {
   onKembali: () => void
 }) {
   const a = props.absensi
-  const datang = props.jenis === 'datang'
-  const jam = datang ? a.jam_datang : a.jam_pulang
-  const label = datang ? labelDatang(a) : labelPulang(a)
-  const jarak = datang ? a.jarak_datang : a.jarak_pulang
-  const akurasi = datang ? a.akurasi_datang : a.akurasi_pulang
-  const luarRadius = datang ? a.luar_radius_datang : a.luar_radius_pulang
+  const j = props.jenis
+  const jam = j === 'datang' ? a.jam_datang : j === 'pulang' ? a.jam_pulang : a.jam_kegiatan
+  const label = j === 'datang' ? labelDatang(a) : j === 'pulang' ? labelPulang(a) : null
+  const jarak = j === 'datang' ? a.jarak_datang : j === 'pulang' ? a.jarak_pulang : a.jarak_kegiatan
+  const akurasi = j === 'datang' ? a.akurasi_datang : j === 'pulang' ? a.akurasi_pulang : a.akurasi_kegiatan
+  const luarRadius = j === 'datang' ? a.luar_radius_datang : j === 'pulang' ? a.luar_radius_pulang : false
+  const judul = j === 'kegiatan' ? 'Foto kegiatan tercatat' : `Absen ${j} tercatat`
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-20 pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -30,7 +31,7 @@ export function LayarBerhasil(props: {
           </span>
         </span>
         <h1 className="mt-6 text-[24px] leading-tight font-semibold tracking-[-0.02em] text-dinas">
-          Absen {props.jenis} tercatat
+          {judul}
         </h1>
         {jam && <p className="mt-1 text-[15px] text-redup">{formatTanggalPanjang(jam)}</p>}
         <p className="angka mt-7 text-[72px] leading-none font-semibold tracking-[-0.045em] text-dinas">{formatJam(jam)}</p>
@@ -42,7 +43,7 @@ export function LayarBerhasil(props: {
       </div>
 
       <div className="mt-9 flex items-center gap-4 rounded-[20px] bg-white p-4 shadow-halus ring-1 ring-garis">
-        <img src={props.fotoUrl} alt={`Foto absen ${props.jenis}`} className="size-16 rounded-2xl object-cover" />
+        <img src={props.fotoUrl} alt={j === 'kegiatan' ? 'Foto kegiatan' : `Foto absen ${j}`} className="size-16 rounded-2xl object-cover" />
         <div className="min-w-0">
           <p className="text-[15px] font-semibold">
             Shift {props.namaShift}, {props.jamShift}

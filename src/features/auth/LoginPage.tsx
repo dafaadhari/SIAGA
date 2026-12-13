@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Camera, Clock, Eye, EyeSlash, MapPin, SignIn } from '@phosphor-icons/react'
-import { Emblem } from '../../components/ui/Emblem'
+import { LogoRcp } from '../../components/ui/LogoRcp'
+import { KODE_INSTANSI, NAMA_INSTANSI, usernameLogin } from '../../lib/instansi'
 import { useAuth } from './AuthProvider'
 
 const KEUNGGULAN = [
@@ -47,7 +48,7 @@ export default function LoginPage() {
 
           <div className="flex items-center gap-3.5 md:block">
             <span className="inline-grid shrink-0 rounded-2xl bg-white p-2 md:p-2.5">
-              <Emblem className="size-8 md:size-10" />
+              <LogoRcp className="size-8 md:size-10" />
             </span>
             <div className="md:mt-8">
               <h1 className="text-[28px] leading-none font-semibold tracking-[-0.03em] md:text-[44px]">SIAGA</h1>
@@ -70,21 +71,24 @@ export default function LoginPage() {
         {/* Formulir masuk */}
         <form onSubmit={kirim} className="px-6 pt-6 pb-7 sm:px-8 md:flex md:flex-col md:justify-center md:px-10 md:py-12" noValidate>
           <h2 className="text-[24px] leading-tight font-semibold tracking-[-0.025em] text-dinas">Masuk</h2>
-          <p className="mt-1 text-[14px] text-redup">Pakai No. REG/KTA dan password dari admin.</p>
+          <p className="mt-1 text-[14px] text-redup">Pakai kode instansi, No. REG/KTA, dan password dari admin.</p>
 
           <label className="mt-6 block">
-            <span className="text-[13px] font-medium text-redup">No. REG/KTA atau username</span>
+            <span className="text-[13px] font-medium text-redup">Username</span>
             <input
               className="angka mt-1.5 h-12 w-full rounded-xl border-0 bg-kertas px-4 text-[16px] text-tinta placeholder:text-redup/60"
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="Contoh: 2026020230"
+              placeholder={`Contoh: ${usernameLogin('2026020230')}`}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
             />
+            <span className="mt-1.5 block text-[12.5px] text-redup">
+              Kode instansi, garis bawah, lalu No. REG/KTA. Kode {NAMA_INSTANSI}: <span className="angka font-semibold text-tinta">{KODE_INSTANSI}</span>
+            </span>
           </label>
 
           <label className="mt-4 block">

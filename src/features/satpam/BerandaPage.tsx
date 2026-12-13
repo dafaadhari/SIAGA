@@ -9,15 +9,16 @@ import { useAuth } from '../auth/AuthProvider'
 import { KartuDinas } from './components/KartuDinas'
 import { CatatanHariIni } from './components/CatatanHariIni'
 import { TombolAbsen } from './components/TombolAbsen'
+import { KartuKegiatan } from './components/KartuKegiatan'
 import { TinjauFoto } from './components/TinjauFoto'
 import { LayarKamera, type HasilJepret } from './components/LayarKamera'
 import { LayarBerhasil } from './components/LayarBerhasil'
-import { ambilStatusSaya, kirimAbsen, urlFoto } from '../../lib/absen'
+import { ambilStatusSaya, kirimAbsen, kirimFotoKegiatan, urlFoto } from '../../lib/absen'
 import { keadaanBeranda, type KeadaanBeranda } from '../../lib/jadwal'
 import { labelDatang, labelPulang } from '../../lib/status'
 import { formatJam, formatJamDetik, formatJamShift, formatTanggalPanjang, sapaan, tanggalWib } from '../../lib/waktu'
 import { useJamServer } from '../../lib/useJamServer'
-import type { Absensi, JenisAbsen, StatusSaya } from '../../types/database'
+import type { Absensi, JenisAbsen, JenisFoto, StatusSaya } from '../../types/database'
 
 type Layar = 'beranda' | 'kamera' | 'tinjau' | 'berhasil'
 
@@ -31,7 +32,7 @@ export default function BerandaPage() {
   const [errorMuat, setErrorMuat] = useState<string | null>(null)
 
   const [layar, setLayar] = useState<Layar>('beranda')
-  const [jenis, setJenis] = useState<JenisAbsen>('datang')
+  const [jenis, setJenis] = useState<JenisFoto>('datang')
   const [foto, setFoto] = useState<HasilJepret | null>(null)
   const [catatan, setCatatan] = useState('')
   const [mengirim, setMengirim] = useState(false)
@@ -60,14 +61,15 @@ export default function BerandaPage() {
   // Foto kecil di petak Datang/Pulang
   const pathDatang = keadaan?.absensi?.foto_datang ?? null
   const pathPulang = keadaan?.absensi?.foto_pulang ?? null
+  const pathKegiatan = keadaan?.absensi?.foto_kegiatan ?? null
   const [fotoKecil, setFotoKecil] = useState<Record<string, string>>({})
   const konfirmasi = useKonfirmasi()
   useEffect(() => {
-    for (const path of [pathDatang, pathPulang]) {
+    for (const path of [pathDatang, pathPulang, pathKegiatan]) {
       if (!path) continue
       urlFoto(path).then((url) => url && setFotoKecil((f) => (f[path] ? f : { ...f, [path]: url })))
     }
-  }, [pathDatang, pathPulang])
+  }, [pathDatang, pathPulang, pathKegiatan])
 
   async function keluarAkun() {
     const ya = await konfirmasi.tanya({
@@ -81,7 +83,7 @@ export default function BerandaPage() {
     navigate('/login', { replace: true })
   }
 
-  function mulaiAbsen(j: JenisAbsen) {
+  function mulaiAbsen(j: JenisFoto) {
     setJenis(j)
     setFoto(null)
     setCatatan('')
@@ -94,7 +96,10 @@ export default function BerandaPage() {
     setMengirim(true)
     setErrorKirim(null)
     try {
-      const baris = await kirimAbsen({ jenis, foto: foto.blob, posisi: foto.posisi, catatan })
+      const baris =
+        jenis === 'kegiatan'
+          ? await kirimFotoKegiatan({ foto: foto.blob, posisi: foto.posisi, catatan })
+          : await kirimAbsen({ jenis, foto: foto.blob, posisi: foto.posisi, catatan })
       setHasil(baris)
       setLayar('berhasil')
     } catch (e) {
@@ -238,9 +243,22 @@ export default function BerandaPage() {
           ]}
         />
 
-        <Link to="/satpam/riwayat" className="-mx-1 flex min-h-11 items-center justify-between rounded-xl px-2 py-2 text-[15px] font-medium text-dinas hover:bg-white">
-          Riwayat absensi saya <CaretRight size={18} className="text-redup" />
-        </Link>
+        <KartuKegiatan
+          bisaAmbil={keadaan?.tahap === 'bertugas' && !a?.foto_kegiatan}
+          jam={a?.jam_kegiatan ? formatJam(a.jam_kegiatan) : null}
+          foto={pathKegiatan ? (fotoKecil[pathKegiatan] ?? null) : null}
+          catatan={a?.catatan_kegiatan ?? null}
+          onAmbil={() => mulaiAbsen('kegiatan')}
+        />
+
+        <nav className="-mx-1" aria-label="Menu satpam">
+          <Link to="/satpam/riwayat" className="flex min-h-11 items-center justify-between rounded-xl px-2 py-2 text-[15px] font-medium text-dinas hover:bg-white">
+            Riwayat absensi saya <CaretRight size={18} className="text-redup" />
+          </Link>
+          <Link to="/satpam/performa" className="flex min-h-11 items-center justify-between rounded-xl px-2 py-2 text-[15px] font-medium text-dinas hover:bg-white">
+            Performa saya <CaretRight size={18} className="text-redup" />
+          </Link>
+        </nav>
       </div>
 
       {tombol && (

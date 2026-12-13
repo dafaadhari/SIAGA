@@ -67,7 +67,7 @@ export default function DashboardPage() {
   const sudahDiminta = useRef(new Set<string>())
   useEffect(() => {
     if (!data) return
-    const perlu = data.rows.flatMap((r) => [r.foto_datang, r.foto_pulang]).filter((p): p is string => !!p && !sudahDiminta.current.has(p))
+    const perlu = data.rows.flatMap((r) => [r.foto_datang, r.foto_pulang, r.foto_kegiatan]).filter((p): p is string => !!p && !sudahDiminta.current.has(p))
     if (perlu.length === 0) return
     perlu.forEach((p) => sudahDiminta.current.add(p))
     urlFotoBanyak(perlu).then((u) => setUrlFoto((lama) => ({ ...lama, ...u })))
@@ -147,6 +147,11 @@ export default function DashboardPage() {
           akurasi: r.akurasi_pulang,
         }}
         radius={data?.lokasi?.radius_meter ?? 0}
+        kegiatan={{
+          jam: r.jam_kegiatan ? formatJam(r.jam_kegiatan) : null,
+          foto: r.foto_kegiatan ? (urlFoto[r.foto_kegiatan] ?? null) : null,
+          catatan: r.catatan_kegiatan,
+        }}
         catatan={[r.catatan, r.dikoreksi && r.alasan_koreksi ? `Dikoreksi admin: ${r.alasan_koreksi}` : null].filter(Boolean).join('. ')}
         onKoreksi={() => {
           setPopupId(null)

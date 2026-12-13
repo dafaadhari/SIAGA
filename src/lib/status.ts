@@ -67,7 +67,11 @@ export interface RekapSatpam {
   pulang_cepat: number
   tidak_absen_pulang: number
   tidak_hadir: number
+  /** Hari dinas yang ada foto kegiatannya */
+  kegiatan: number
   persen_hadir: number
+  /** Dari yang hadir, berapa persen datang tepat waktu */
+  persen_tepat: number
 }
 
 /** Rekap per satpam dari baris laporan (dipakai dashboard & sheet Rekap Excel) */
@@ -78,7 +82,8 @@ export function rekapPerSatpam(rows: LaporanRow[]): RekapSatpam[] {
       peta.get(r.user_id) ??
       {
         user_id: r.user_id, nama: r.nama, nip: r.nip, hari_dinas: 0, hadir: 0, tepat_waktu: 0,
-        terlambat_kali: 0, terlambat_menit: 0, pulang_cepat: 0, tidak_absen_pulang: 0, tidak_hadir: 0, persen_hadir: 0,
+        terlambat_kali: 0, terlambat_menit: 0, pulang_cepat: 0, tidak_absen_pulang: 0, tidak_hadir: 0, kegiatan: 0,
+        persen_hadir: 0, persen_tepat: 0,
       }
     x.hari_dinas++
     if (r.jam_datang) {
@@ -90,9 +95,17 @@ export function rekapPerSatpam(rows: LaporanRow[]): RekapSatpam[] {
     } else x.tidak_hadir++
     if (r.status_pulang === 'pulang_cepat') x.pulang_cepat++
     if (r.status_kehadiran === 'tidak_absen_pulang') x.tidak_absen_pulang++
+    if (r.foto_kegiatan) x.kegiatan++
     peta.set(r.user_id, x)
   }
   return [...peta.values()]
-    .map((x) => ({ ...x, persen_hadir: x.hari_dinas ? Math.round((x.hadir / x.hari_dinas) * 1000) / 10 : 0 }))
+    .map((x) => ({
+      ...x,
+      persen_hadir: persen(x.hadir, x.hari_dinas),
+      persen_tepat: persen(x.tepat_waktu, x.hadir),
+    }))
     .sort((a, b) => a.nama.localeCompare(b.nama))
 }
+
+/** Persen satu desimal; 0 bila penyebut 0 */
+export const persen = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : 0)

@@ -163,7 +163,7 @@ export default function DataAbsensiPage() {
   const sudahDiminta = useRef(new Set<string>())
   const kunciTampil = tampil.map((r) => r.id).join(',')
   useEffect(() => {
-    const perlu = tampil.flatMap((r) => [r.foto_datang, r.foto_pulang]).filter((p): p is string => !!p && !sudahDiminta.current.has(p))
+    const perlu = tampil.flatMap((r) => [r.foto_datang, r.foto_pulang, r.foto_kegiatan]).filter((p): p is string => !!p && !sudahDiminta.current.has(p))
     if (perlu.length === 0) return
     perlu.forEach((p) => sudahDiminta.current.add(p))
     urlFotoBanyak(perlu).then((u) => setUrlFoto((lama) => ({ ...lama, ...u })))
@@ -217,6 +217,11 @@ export default function DataAbsensiPage() {
           akurasi: r.akurasi_pulang,
         }}
         radius={radius}
+        kegiatan={{
+          jam: r.jam_kegiatan ? formatJam(r.jam_kegiatan) : null,
+          foto: r.foto_kegiatan ? (urlFoto[r.foto_kegiatan] ?? null) : null,
+          catatan: r.catatan_kegiatan,
+        }}
         catatan={[r.catatan, r.dikoreksi && r.alasan_koreksi ? `Dikoreksi admin: ${r.alasan_koreksi}` : null].filter(Boolean).join('. ')}
         onKoreksi={() => {
           setInfo(null)

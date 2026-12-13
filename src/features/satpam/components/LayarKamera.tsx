@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { X } from '@phosphor-icons/react'
+import { CameraRotate, X } from '@phosphor-icons/react'
 import { DiagramRadius } from '../../../components/ui/DiagramRadius'
-import { ambilFotoBercap, bukaKamera, tutupKamera } from '../../../lib/kamera'
+import { ambilFotoBercap, bukaKamera, tutupKamera, type ArahKamera } from '../../../lib/kamera'
 import { jarakMeter, pantauPosisi, type Posisi } from '../../../lib/geo'
 import { formatJamDetik, formatTanggalCap, waktuServerSekarang } from '../../../lib/waktu'
-import type { StatusSaya } from '../../../types/database'
+import type { JenisFoto, StatusSaya } from '../../../types/database'
 
 export interface HasilJepret {
   blob: Blob
@@ -19,9 +19,10 @@ type Lokasi = NonNullable<StatusSaya['lokasi']>
  * Layar kamera sebelum jepret (latar biru dinas, sama dengan TinjauFoto).
  * Kamera & GPS dibuka bersamaan; tombol jepret aktif setelah akurasi cukup dan
  * (kecuali mode 'tandai') posisi di dalam radius. Validasi yang sah tetap di server.
+ * Foto kegiatan: kamera belakang (bisa dibalik), cukup lokasi terbaca, tanpa syarat radius.
  */
 export function LayarKamera(props: {
-  jenis: 'datang' | 'pulang'
+  jenis: JenisFoto
   nama: string
   lokasi: Lokasi
   onBatal: () => void
@@ -35,6 +36,8 @@ export function LayarKamera(props: {
   const [posisi, setPosisi] = useState<Posisi | null>(null)
   const [errorGps, setErrorGps] = useState<string | null>(null)
   const [memotret, setMemotret] = useState(false)
+  const kegiatan = props.jenis === 'kegiatan'
+  const [arah, setArah] = useState<ArahKamera>(kegiatan ? 'environment' : 'user')
 
   // Kamera. Dibuka lewat setTimeout supaya pasang-copot ganda StrictMode tidak membuka dua stream.
   useEffect(() => {
@@ -45,7 +48,7 @@ export function LayarKamera(props: {
     setVideoSiap(false)
     setErrorKamera(null)
     const t = setTimeout(() => {
-      bukaKamera(video)
+      bukaKamera(video, arah)
         .then((s) => {
           if (batal) return tutupKamera(s)
           stream = s
@@ -59,7 +62,7 @@ export function LayarKamera(props: {
       tutupKamera(stream)
       video.srcObject = null
     }
-  }, [percobaan])
+  }, [percobaan, arah])
 
   // GPS
   useEffect(() => {
@@ -75,7 +78,9 @@ export function LayarKamera(props: {
   const jarak = posisi ? jarakMeter(posisi.lat, posisi.lng, lokasi.latitude, lokasi.longitude) : null
   const akurat = posisi != null && posisi.akurasi <= lokasi.akurasi_maks_meter
   const dalam = jarak != null && jarak <= lokasi.radius_meter
-  const bolehJepret = videoSiap && akurat && (dalam || lokasi.mode_luar_radius === 'tandai') && !memotret
+  const bolehJepret = kegiatan
+    ? videoSiap && posisi != null && !memotret
+    : videoSiap && akurat && (dalam || lokasi.mode_luar_radius === 'tandai') && !memotret
 
   let judul: string
   let rincian: string
@@ -84,6 +89,10 @@ export function LayarKamera(props: {
     judul = errorGps ? 'Lokasi belum terbaca' : 'Mencari sinyal GPS…'
     rincian = errorGps ?? 'Pastikan GPS HP menyala'
     warnaJudul = errorGps ? 'text-[#ff9aa1]' : 'text-white'
+  } else if (kegiatan) {
+    judul = 'Lokasi tercatat'
+    rincian = `${Math.round(jarak!)} m dari titik kantor, akurasi GPS ±${Math.round(posisi.akurasi)} m`
+    warnaJudul = 'text-white'
   } else if (!akurat) {
     judul = 'Sinyal GPS belum akurat'
     rincian = `Akurasi ±${Math.round(posisi.akurasi)} m, tunggu sampai ±${lokasi.akurasi_maks_meter} m atau pindah ke area terbuka`
@@ -109,7 +118,7 @@ export function LayarKamera(props: {
       const sekarang = waktuServerSekarang()
       const hasil = await ambilFotoBercap(video, {
         nama: props.nama,
-        jenis: props.jenis === 'datang' ? 'DATANG' : 'PULANG',
+        jenis: props.jenis === 'datang' ? 'DATANG' : props.jenis === 'pulang' ? 'PULANG' : 'KEGIATAN',
         tanggal: formatTanggalCap(sekarang),
         jam: formatJamDetik(sekarang),
         lat: posisi.lat,
@@ -117,7 +126,7 @@ export function LayarKamera(props: {
         akurasi: posisi.akurasi,
         jarak,
         lokasi: lokasi.nama,
-      })
+      }, { cermin: arah === 'user' })
       props.onJepret({ ...hasil, posisi, jarak })
     } catch (e) {
       setErrorKamera((e as Error).message)
@@ -131,8 +140,19 @@ export function LayarKamera(props: {
         <button onClick={props.onBatal} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[15px] text-white/80 hover:bg-white/10 hover:text-white">
           <X size={18} weight="bold" /> Batal
         </button>
-        <h1 className="text-[15px] font-semibold">Absen {props.jenis === 'datang' ? 'Datang' : 'Pulang'}</h1>
-        <span className="w-[70px]" aria-hidden="true" />
+        <h1 className="text-[15px] font-semibold">{judulLayar(props.jenis)}</h1>
+        {kegiatan ? (
+          <button
+            onClick={() => setArah((a) => (a === 'user' ? 'environment' : 'user'))}
+            className="flex min-h-11 w-[70px] items-center justify-end rounded-lg px-2 text-white/80 hover:bg-white/10 hover:text-white"
+            aria-label={arah === 'user' ? 'Pakai kamera belakang' : 'Pakai kamera depan'}
+            title="Balik kamera"
+          >
+            <CameraRotate size={22} />
+          </button>
+        ) : (
+          <span className="w-[70px]" aria-hidden="true" />
+        )}
       </header>
 
       <div className="relative mx-4 min-h-[240px] flex-1 overflow-hidden rounded-[22px] bg-black/25">
@@ -140,8 +160,8 @@ export function LayarKamera(props: {
           ref={videoRef}
           playsInline
           muted
-          className="size-full scale-x-[-1] object-cover"
-          aria-label="Pratinjau kamera depan"
+          className={`size-full object-cover ${arah === 'user' ? 'scale-x-[-1]' : ''}`}
+          aria-label={arah === 'user' ? 'Pratinjau kamera depan' : 'Pratinjau kamera belakang'}
         />
         {!videoSiap && (
           <div className="absolute inset-0 grid place-items-center p-6 text-center">
@@ -191,4 +211,8 @@ export function LayarKamera(props: {
       </div>
     </div>
   )
+}
+
+export function judulLayar(jenis: JenisFoto): string {
+  return jenis === 'datang' ? 'Absen Datang' : jenis === 'pulang' ? 'Absen Pulang' : 'Foto Kegiatan'
 }

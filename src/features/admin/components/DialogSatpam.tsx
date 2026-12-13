@@ -4,6 +4,7 @@ import { Dialog, kelasKolom, kelasTombolSekunder, kelasTombolUtama } from '../..
 import { useKonfirmasi } from '../../../components/ui/Konfirmasi'
 import { buatPasswordAcak, type RingkasSatpam } from '../../../lib/satpam'
 import { formatJamShift } from '../../../lib/waktu'
+import { usernameLogin } from '../../../lib/instansi'
 import type { Shift } from '../../../types/database'
 
 function Kolom({ label, catatan, children }: { label: string; catatan?: string; children: ReactNode }) {
@@ -110,7 +111,10 @@ export function DialogTambahSatpam(props: {
               placeholder="2026020230"
             />
           </Kolom>
-          <Kolom label="Username login" catatan={usernameDiubah ? undefined : 'Otomatis sama dengan No. REG/KTA'}>
+          <Kolom
+            label="Username akun"
+            catatan={`${usernameDiubah ? '' : 'Otomatis sama dengan No. REG/KTA. '}Login: ${usernameLogin(usernameAkhir || '…')}`}
+          >
             <input
               value={usernameDiubah ? username : nip}
               onChange={(e) => {
@@ -191,7 +195,7 @@ export function DialogUbahSatpam(props: {
 
   return (
     <>
-      <Dialog judul={s.nama} keterangan={`Username login: ${s.username}`} onTutup={props.onTutup} lebar={520}>
+      <Dialog judul={s.nama} keterangan={`Username login: ${usernameLogin(s.username)}`} onTutup={props.onTutup} lebar={520}>
         <form
           onSubmit={(e) => {
             e.preventDefault()

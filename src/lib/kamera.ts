@@ -2,13 +2,16 @@
 // jadi satpam tidak bisa memilih foto dari galeri.
 // Butuh HTTPS (atau localhost) dan izin kamera.
 
-export async function bukaKamera(video: HTMLVideoElement): Promise<MediaStream> {
+/** 'user' = kamera depan (absen), 'environment' = kamera belakang (foto kegiatan) */
+export type ArahKamera = 'user' | 'environment'
+
+export async function bukaKamera(video: HTMLVideoElement, arah: ArahKamera = 'user'): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Browser ini tidak mendukung kamera. Gunakan Chrome atau Safari terbaru.')
   }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+      video: { facingMode: arah, width: { ideal: 1280 }, height: { ideal: 960 } },
       audio: false,
     })
     video.srcObject = stream
@@ -30,7 +33,7 @@ export function tutupKamera(stream: MediaStream | null) {
 
 export interface IsiWatermark {
   nama: string
-  jenis: 'DATANG' | 'PULANG'
+  jenis: 'DATANG' | 'PULANG' | 'KEGIATAN'
   tanggal: string // 'Sabtu, 5 Des 2026'
   jam: string // '06.52.31' (perkiraan jam server)
   lat: number
@@ -153,7 +156,8 @@ export function gambarCap(ctx: CanvasRenderingContext2D, w: number, h: number, c
   ctx.fillText(cap.tanggal, xGaris + u * 0.6, y - besar * 0.38)
   ctx.fillStyle = '#e6c27a'
   ctx.font = `600 ${kecil * 1.05}px ${FONT_CAP}`
-  ctx.fillText(cap.jenis === 'DATANG' ? 'Absen datang' : 'Absen pulang', xGaris + u * 0.6, y)
+  const labelJenis = { DATANG: 'Absen datang', PULANG: 'Absen pulang', KEGIATAN: 'Foto kegiatan' }[cap.jenis]
+  ctx.fillText(labelJenis, xGaris + u * 0.6, y)
 
   // Baris 2: nama
   y += u * 0.9 + sedang * 1.1

@@ -9,8 +9,8 @@ values
 
 insert into public.lokasi (nama, latitude, longitude, radius_meter, mode_luar_radius)
 values
-  -- PLACEHOLDER: ganti dengan koordinat kantor BPMP
-  ('Kantor BPMP', -6.175392, 106.827153, 150, 'tolak');
+  -- Titik kantor BPMP (dari klien, 13 Des 2026)
+  ('Kantor BPMP', -6.368911378633171, 106.2802235573514, 150, 'tolak');
 
 -- Admin pertama:
 -- 1. Supabase Dashboard > Authentication > Add user (email: admin@absensi.internal, centang Auto Confirm)

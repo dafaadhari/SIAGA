@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MagnifyingGlassPlus, PencilSimple } from '@phosphor-icons/react'
+import { Camera, MagnifyingGlassPlus, PencilSimple } from '@phosphor-icons/react'
 import { DiagramRadius } from '../../../components/ui/DiagramRadius'
 import { LihatFoto, type FotoDilihat } from '../../../components/ui/LihatFoto'
 import { StatusBadge, type NadaStatus } from '../../../components/ui/StatusBadge'
@@ -25,6 +25,8 @@ export function PanelDetail(props: {
   pulang: Momen
   radius: number
   catatan?: string | null
+  /** Foto kegiatan (sekali per hari dinas) */
+  kegiatan?: { jam: string | null; foto: string | null; catatan: string | null }
   onKoreksi?: () => void
   /** Di dalam pop-up (Lembar): tanpa bingkai kartu, beri ruang untuk tombol tutup */
   dalamPopup?: boolean
@@ -33,6 +35,8 @@ export function PanelDetail(props: {
   const fotoAda: FotoDilihat[] = (['datang', 'pulang'] as const)
     .filter((k) => props[k].foto)
     .map((k) => ({ label: k === 'datang' ? 'Datang' : 'Pulang', jam: props[k].jam, src: props[k].foto! }))
+  const keg = props.kegiatan
+  if (keg?.foto) fotoAda.push({ label: 'Kegiatan', jam: keg.jam, src: keg.foto })
 
   return (
     <aside
@@ -85,6 +89,35 @@ export function PanelDetail(props: {
           )
         })}
       </div>
+
+      {keg && (
+        <div className="mt-2.5">
+          {keg.jam ? (
+            <button
+              type="button"
+              disabled={!keg.foto}
+              onClick={() => setLihat(fotoAda.findIndex((f) => f.label === 'Kegiatan'))}
+              className="group flex w-full items-center gap-3 rounded-2xl bg-kertas p-2 pr-3 text-left enabled:cursor-zoom-in enabled:hover:bg-[#eceff4]"
+              aria-label="Perbesar foto kegiatan"
+            >
+              {keg.foto ? (
+                <img src={keg.foto} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
+              ) : (
+                <span className="size-11 shrink-0 animate-pulse rounded-xl bg-[#e9ecf1]" />
+              )}
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block text-[12.5px] text-redup">Foto kegiatan</span>
+                <span className="block truncate text-[13px] font-medium">{keg.catatan || 'Tanpa keterangan'}</span>
+              </span>
+              <span className="angka text-[14px] font-semibold text-dinas">{keg.jam}</span>
+            </button>
+          ) : (
+            <p className="flex items-center gap-2 rounded-2xl bg-kertas px-3 py-2.5 text-[12.5px] text-redup">
+              <Camera size={16} /> Belum ada foto kegiatan
+            </p>
+          )}
+        </div>
+      )}
 
       {props.datang.jarak != null && (
         <div className="mt-3 flex items-center gap-3 rounded-2xl bg-kertas p-3">

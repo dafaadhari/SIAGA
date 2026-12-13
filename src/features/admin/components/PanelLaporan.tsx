@@ -57,7 +57,6 @@ export function PanelLaporan(props: {
 
       <div className="px-5 pt-6 sm:px-8 sm:pt-7">
         <h1 className="text-[26px] leading-tight sm:text-[30px] font-semibold tracking-[-0.03em]">Laporan absensi</h1>
-        <p className="mt-1 text-[14px] text-white/60">Pilih periode, lalu unduh sebagai file Excel.</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <div

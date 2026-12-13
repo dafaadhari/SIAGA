@@ -15,7 +15,7 @@ import {
   ubahProfilSatpam,
   type RingkasSatpam,
 } from '../../lib/satpam'
-import { NAMA_INSTANSI } from '../../lib/instansi'
+import { NAMA_INSTANSI, usernameLogin } from '../../lib/instansi'
 import { formatJamShift } from '../../lib/waktu'
 import type { Shift } from '../../types/database'
 
@@ -192,7 +192,7 @@ export default function KelolaSatpamPage() {
                       </span>
                       <div className="min-w-0">
                         <p className={`truncate text-[15px] font-semibold ${s.aktif ? 'text-tinta' : ''}`}>{s.nama}</p>
-                        <p className="angka truncate text-[12.5px] text-redup">{s.username}</p>
+                        <p className="angka truncate text-[12.5px] text-redup">{usernameLogin(s.username)}</p>
                       </div>
                     </div>
                   </td>
@@ -239,7 +239,7 @@ export default function KelolaSatpamPage() {
           onSimpan={async (p) => {
             await buatSatpam(p)
             setTambah(false)
-            setInfo(`Akun ${p.nama} sudah dibuat. Login dengan username ${p.username} dan password ${p.password}.`)
+            setInfo(`Akun ${p.nama} sudah dibuat. Login dengan username ${usernameLogin(p.username)} dan password ${p.password}.`)
             await muat()
           }}
         />

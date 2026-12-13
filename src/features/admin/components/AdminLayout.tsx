@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
+  ChartBar,
   ClipboardText,
   FileText,
   GearSix,
@@ -14,12 +15,13 @@ import {
 import { Emblem } from '../../../components/ui/Emblem'
 import { useKonfirmasi } from '../../../components/ui/Konfirmasi'
 
-export type MenuAdmin = 'ringkasan' | 'absensi' | 'laporan' | 'satpam' | 'pengaturan'
+export type MenuAdmin = 'ringkasan' | 'absensi' | 'laporan' | 'performa' | 'satpam' | 'pengaturan'
 
 const menu: { id: MenuAdmin; label: string; href: string; ikon: Icon }[] = [
   { id: 'ringkasan', label: 'Hari ini', href: '/admin', ikon: SquaresFour },
   { id: 'absensi', label: 'Data absensi', href: '/admin/absensi', ikon: ClipboardText },
   { id: 'laporan', label: 'Laporan', href: '/admin/laporan', ikon: FileText },
+  { id: 'performa', label: 'Performa', href: '/admin/performa', ikon: ChartBar },
   { id: 'satpam', label: 'Satpam', href: '/admin/satpam', ikon: UsersThree },
   { id: 'pengaturan', label: 'Pengaturan', href: '/admin/pengaturan', ikon: GearSix },
 ]
@@ -45,7 +47,7 @@ function Merek({ instansi }: { instansi: string }) {
 }
 
 /**
- * Laptop: navigasi atas (menu cuma lima, jadi tidak perlu sidebar).
+ * Laptop: navigasi atas (menu cuma enam, jadi tidak perlu sidebar).
  * HP & tablet: tombol menu membuka sidebar kiri; tertutup otomatis saat pindah halaman,
  * klik latar, atau Escape.
  */

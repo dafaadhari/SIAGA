@@ -113,7 +113,7 @@ export function KerangkaAdmin() {
             </div>
           </div>
           <div className="hidden items-center gap-2 lg:flex">
-            {['w-16', 'w-24', 'w-16', 'w-14', 'w-20'].map((w, i) => (
+            {['w-16', 'w-24', 'w-16', 'w-20', 'w-14', 'w-20'].map((w, i) => (
               <Tulang key={i} className={`h-8 rounded-full ${w}`} />
             ))}
           </div>

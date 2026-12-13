@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, usernameKeEmail } from '../../lib/supabase'
+import { pisahKodeInstansi } from '../../lib/instansi'
 import type { Profile } from '../../types/database'
 
 interface AuthState {
@@ -47,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   async function masuk(username: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({ email: usernameKeEmail(username), password })
+    const { error } = await supabase.auth.signInWithPassword({ email: usernameKeEmail(pisahKodeInstansi(username)), password })
     if (!error) return
     if (error.message === 'Invalid login credentials') {
       throw new Error('No. REG/KTA, username, atau password salah. Periksa lagi lalu coba ulang.')
