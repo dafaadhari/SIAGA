@@ -15,7 +15,7 @@ export async function ambilStatusSaya(): Promise<StatusSaya> {
 /**
  * Alur absen:
  * 1. Upload foto ke folder milik user: <user_id>/<tanggal>-<jenis>-<acak>.jpg
- * 2. Panggil RPC absen(): server yang mencatat jam, cek radius, cek jendela shift,
+ * 2. Panggil RPC absen(): server yang mencatat jam, cek radius, menentukan hari dinas,
  *    dan menghitung status. Pesan error dari server sudah berbahasa Indonesia.
  */
 export async function kirimAbsen(params: {
@@ -23,6 +23,8 @@ export async function kirimAbsen(params: {
   foto: Blob
   posisi: Posisi
   catatan?: string
+  /** Shift yang dipilih satpam; hanya dipakai untuk absen datang */
+  shiftId?: number
 }): Promise<Absensi> {
   const path = await unggahFoto(params.jenis, params.foto)
 
@@ -33,6 +35,7 @@ export async function kirimAbsen(params: {
     p_akurasi: params.posisi.akurasi,
     p_foto_path: path,
     p_catatan: params.catatan ?? null,
+    p_shift_id: params.jenis === 'datang' ? (params.shiftId ?? null) : null,
   })
   if (error) throw new Error(error.message)
   return data as Absensi

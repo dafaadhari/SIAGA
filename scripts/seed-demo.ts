@@ -31,14 +31,14 @@ const folderFoto = join(dirname(fileURLToPath(import.meta.url)), 'foto-demo')
 
 // Nama fiktif
 const SATPAM = [
-  { username: 'ahmad', nama: 'Ahmad Fauzi', shift: 'Pagi' },
-  { username: 'budi', nama: 'Budi Santoso', shift: 'Pagi' },
-  { username: 'cecep', nama: 'Cecep Hidayat', shift: 'Pagi' },
-  { username: 'dedi', nama: 'Dedi Kurniawan', shift: 'Pagi' },
-  { username: 'eko', nama: 'Eko Prasetyo', shift: 'Malam' },
-  { username: 'fajar', nama: 'Fajar Nugroho', shift: 'Malam' },
-  { username: 'galih', nama: 'Galih Permana', shift: 'Malam' },
-  { username: 'hendra', nama: 'Hendra Saputra', shift: 'Malam' },
+  { username: 'ahmad', nama: 'Ahmad Fauzi', shift: '1' },
+  { username: 'budi', nama: 'Budi Santoso', shift: '1' },
+  { username: 'cecep', nama: 'Cecep Hidayat', shift: '1' },
+  { username: 'dedi', nama: 'Dedi Kurniawan', shift: '2' },
+  { username: 'eko', nama: 'Eko Prasetyo', shift: '2' },
+  { username: 'fajar', nama: 'Fajar Nugroho', shift: '2' },
+  { username: 'galih', nama: 'Galih Permana', shift: '3' },
+  { username: 'hendra', nama: 'Hendra Saputra', shift: '3' },
 ]
 
 // Angka acak yang bisa diulang (hasil sama tiap kali dijalankan)
@@ -65,8 +65,8 @@ function tanggalWib(d: Date) {
 }
 
 async function main() {
-  const { data: shifts, error: eS } = await sb.from('shifts').select('*')
-  if (eS || !shifts?.length) throw new Error('Tabel shifts kosong. Jalankan supabase/seed.sql dulu.')
+  const { data: shifts, error: eS } = await sb.from('shifts').select('*').eq('aktif', true)
+  if (eS || !shifts?.length) throw new Error('Tabel shifts kosong. Jalankan semua migration dulu.')
   const { data: lokasi } = await sb.from('lokasi').select('*').eq('aktif', true).order('id').limit(1).single()
   if (!lokasi) throw new Error('Tabel lokasi kosong. Jalankan supabase/seed.sql dulu.')
 
@@ -94,29 +94,27 @@ async function main() {
     const up = await sb.storage.from('absensi-foto').upload(foto, isi, { contentType: 'image/jpeg', upsert: true })
     if (up.error) throw new Error(`Upload foto ${s.username}: ${up.error.message}`)
     akun.push({ id, shift, foto })
-    console.log(`✓ ${s.username} (${shift.nama})`)
+    console.log(`✓ ${s.username} (Shift ${shift.nama})`)
   }
 
   // Akun khusus untuk dicoba klien saat demo: TANPA riwayat, supaya tombol Absen Datang selalu tersedia
-  const shiftPagi = shifts.find((x) => x.nama === 'Pagi') ?? shifts[0]
   const idDemo = await pastikanUser(
     'demo',
     PASSWORD_SATPAM,
     { nama: 'Satpam Demo', nip: 'DEMO-000' },
-    { role: 'satpam', shift_id: String(shiftPagi.id) },
+    { role: 'satpam' },
   )
-  const eDemo = await sb.from('profiles').update({ shift_id: shiftPagi.id, lokasi_id: lokasi.id }).eq('id', idDemo)
-  if (eDemo.error) throw new Error(`Set shift demo: ${eDemo.error.message}`)
+  const eDemo = await sb.from('profiles').update({ shift_id: null, lokasi_id: lokasi.id }).eq('id', idDemo)
+  if (eDemo.error) throw new Error(`Set lokasi demo: ${eDemo.error.message}`)
   await sb.from('absensi').delete().eq('user_id', idDemo)
   console.log('✓ demo (tanpa riwayat)')
 
   // Pegawai asli: akun saja, TANPA riwayat palsu. Absen asli mereka tidak dihapus saat skrip dijalankan ulang.
   for (const p of PEGAWAI) {
-    const shift = shifts.find((x) => x.nama === p.shift) ?? shifts[0]
-    const id = await pastikanUser(p.noReg, PASSWORD_SATPAM, { nama: p.nama, nip: p.noReg }, { role: 'satpam', shift_id: String(shift.id) })
+    const id = await pastikanUser(p.noReg, PASSWORD_SATPAM, { nama: p.nama, nip: p.noReg }, { role: 'satpam' })
     const e = await sb
       .from('profiles')
-      .update({ nama: p.nama, nip: p.noReg, role: 'satpam', shift_id: shift.id, lokasi_id: lokasi.id })
+      .update({ nama: p.nama, nip: p.noReg, role: 'satpam', shift_id: null, lokasi_id: lokasi.id })
       .eq('id', id)
     if (e.error) throw new Error(`Profil ${p.nama}: ${e.error.message}`)
   }
@@ -199,7 +197,7 @@ async function main() {
   console.log(`✓ ${idBaru.length} baris absensi (${HARI} hari)`)
   console.log('\nLogin demo:')
   console.log(`  admin  / ${PASSWORD_ADMIN}`)
-  console.log(`  demo   / ${PASSWORD_SATPAM}  (untuk dicoba klien; shift Pagi, tanpa riwayat)`)
+  console.log(`  demo   / ${PASSWORD_SATPAM}  (untuk dicoba klien, tanpa riwayat)`)
   console.log(`  ahmad  / ${PASSWORD_SATPAM}  (satpam fiktif berisi riwayat: budi, cecep, dedi, eko, fajar, galih, hendra)`)
   console.log(`  ${PEGAWAI[0].noReg} / ${PASSWORD_SATPAM}  (pegawai asli, username = No. REG/KTA: ${PEGAWAI.length} akun)`)
 }

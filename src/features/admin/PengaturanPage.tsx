@@ -114,7 +114,8 @@ export default function PengaturanPage() {
         <section className={`${kartu} mt-6`}>
           <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Shift</h2>
           <p className="mt-0.5 text-[13px] text-redup">
-            Perubahan berlaku untuk absen berikutnya. Absensi yang sudah tercatat tetap memakai jadwal lamanya.
+            Satpam memilih shift saat absen datang dan bisa absen 24 jam; yang lewat toleransi tercatat terlambat. Perubahan berlaku untuk absen
+            berikutnya.
           </p>
           <div className="mt-4 divide-y divide-garis">
             {shifts.map((s) => (
@@ -323,7 +324,6 @@ function BarisShift({ shift, onTersimpan }: { shift: Shift; onTersimpan: (s: Shi
   const [mulai, setMulai] = useState(shift.jam_mulai.slice(0, 5))
   const [selesai, setSelesai] = useState(shift.jam_selesai.slice(0, 5))
   const [toleransi, setToleransi] = useState(String(shift.toleransi_menit))
-  const [buka, setBuka] = useState(String(shift.buka_sebelum_menit))
   const [tutup, setTutup] = useState(String(shift.tutup_setelah_menit))
   const [menyimpan, setMenyimpan] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -335,7 +335,6 @@ function BarisShift({ shift, onTersimpan }: { shift: Shift; onTersimpan: (s: Shi
     mulai !== shift.jam_mulai.slice(0, 5) ||
     selesai !== shift.jam_selesai.slice(0, 5) ||
     Number(toleransi) !== shift.toleransi_menit ||
-    Number(buka) !== shift.buka_sebelum_menit ||
     Number(tutup) !== shift.tutup_setelah_menit
   const lintasHari = !!mulai && !!selesai && selesai <= mulai
 
@@ -361,7 +360,6 @@ function BarisShift({ shift, onTersimpan }: { shift: Shift; onTersimpan: (s: Shi
         jam_mulai: mulai,
         jam_selesai: selesai,
         toleransi_menit: Number(toleransi),
-        buka_sebelum_menit: Number(buka),
         tutup_setelah_menit: Number(tutup),
       }
       await simpanShift(shift.id, isian)
@@ -382,7 +380,7 @@ function BarisShift({ shift, onTersimpan }: { shift: Shift; onTersimpan: (s: Shi
 
   return (
     <div className="py-4 first:pt-0 last:pb-0">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[1.1fr_150px_150px_1fr_1fr_1fr_150px] lg:items-end">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[1fr_150px_150px_1fr_1.3fr_160px] lg:items-end">
         <div className="col-span-2 sm:col-span-1">
           <Kolom label="Nama shift">
             <input value={nama} onChange={ubah(setNama)} className={`${kolomTabel} mt-1.5 w-full`} />
@@ -395,11 +393,10 @@ function BarisShift({ shift, onTersimpan }: { shift: Shift; onTersimpan: (s: Shi
           <input type="time" value={selesai} onChange={ubah(setSelesai)} className={`angka ${kolomTabel} mt-1.5 w-full`} />
         </Kolom>
         {kolomMenit('Toleransi terlambat (menit)', toleransi, setToleransi)}
-        {kolomMenit('Absen dibuka sebelum mulai (menit)', buka, setBuka)}
-        {kolomMenit('Absen pulang ditutup setelah selesai (menit)', tutup, setTutup)}
+        {kolomMenit('Tandai tidak absen pulang setelah (menit)', tutup, setTutup)}
         <div className="col-span-2 sm:col-span-3 lg:col-span-1">
           <button type="button" onClick={simpan} disabled={menyimpan || !berubah} className={`${kelasTombolUtama} w-full`}>
-            {menyimpan ? 'Menyimpan…' : `Simpan ${shift.nama}`}
+            {menyimpan ? 'Menyimpan…' : `Simpan shift ${shift.nama}`}
           </button>
         </div>
       </div>

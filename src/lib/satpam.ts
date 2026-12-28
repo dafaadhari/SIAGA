@@ -2,35 +2,36 @@ import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@s
 import { supabase } from './supabase'
 import type { Profile, Shift } from '../types/database'
 
-export type RingkasSatpam = Pick<Profile, 'id' | 'nama' | 'nip' | 'username' | 'aktif' | 'shift_id' | 'no_hp'>
+export type RingkasSatpam = Pick<Profile, 'id' | 'nama' | 'nip' | 'username' | 'aktif' | 'no_hp'>
 
 /** Daftar akun satpam (RLS: hanya admin yang melihat semua), urut nama. Kolom nip = No. REG/KTA. */
 export async function ambilDaftarSatpam(): Promise<RingkasSatpam[]> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, nama, nip, username, aktif, shift_id, no_hp')
+    .select('id, nama, nip, username, aktif, no_hp')
     .eq('role', 'satpam')
     .order('nama')
   if (error) throw new Error(error.message)
   return (data ?? []) as RingkasSatpam[]
 }
 
+/** Shift yang dipakai sekarang (shift lama yang nonaktif hanya untuk riwayat) */
 export async function ambilDaftarShift(): Promise<Shift[]> {
-  const { data, error } = await supabase.from('shifts').select('*').order('jam_mulai')
+  const { data, error } = await supabase.from('shifts').select('*').eq('aktif', true).order('jam_mulai')
   if (error) throw new Error(error.message)
   return (data ?? []) as Shift[]
 }
 
-/** Ubah data profil (nama, No. REG/KTA, no HP, shift). Langsung ke tabel, RLS: admin. */
+/** Ubah data profil (nama, No. REG/KTA, no HP). Langsung ke tabel, RLS: admin. */
 export async function ubahProfilSatpam(
   id: string,
-  p: { nama: string; nip: string; no_hp: string; shift_id: number | null },
+  p: { nama: string; nip: string; no_hp: string },
 ): Promise<void> {
   const nama = p.nama.trim()
   if (!nama) throw new Error('Nama wajib diisi.')
   const { data, error } = await supabase
     .from('profiles')
-    .update({ nama, nip: p.nip.trim() || null, no_hp: p.no_hp.trim() || null, shift_id: p.shift_id })
+    .update({ nama, nip: p.nip.trim() || null, no_hp: p.no_hp.trim() || null })
     .eq('id', id)
     .select('id')
   if (error) throw new Error(error.message)
@@ -62,7 +63,6 @@ export async function buatSatpam(p: {
   nama: string
   nip?: string
   no_hp?: string
-  shift_id: number | null
 }): Promise<string> {
   const hasil = await panggilAdminUsers({ aksi: 'buat', role: 'satpam', ...p })
   return hasil.user_id ?? ''

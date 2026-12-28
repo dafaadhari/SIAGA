@@ -1,3 +1,5 @@
+-- Hanya untuk skema awal (20261203000000_init.sql). Setelah 20261228000000_tiga_shift.sql,
+-- shift dipilih satpam dan absen dibuka 24 jam, jadi T12 dan T14 tidak berlaku lagi.
 \set QUIET on
 \pset footer off
 -- ===== SETUP (postgres) =====

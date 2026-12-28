@@ -439,6 +439,7 @@ export default function DataAbsensiPage() {
         <DialogKoreksi
           nama={dikoreksi.nama}
           keterangan={`Shift ${dikoreksi.nama_shift}, ${formatTanggalPendek(dikoreksi.tanggal_dinas)}`}
+          shift={{ id: dikoreksi.shift_id, nama: dikoreksi.nama_shift }}
           jamDatang={dikoreksi.jam_datang}
           jamPulang={dikoreksi.jam_pulang}
           alasanLama={dikoreksi.alasan_koreksi}

@@ -8,7 +8,6 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Tulang } from '../../components/ui/Kerangka'
 import {
   ambilDaftarSatpam,
-  ambilDaftarShift,
   buatSatpam,
   resetPasswordSatpam,
   setAktifSatpam,
@@ -16,8 +15,6 @@ import {
   type RingkasSatpam,
 } from '../../lib/satpam'
 import { NAMA_INSTANSI, usernameLogin } from '../../lib/instansi'
-import { formatJamShift } from '../../lib/waktu'
-import type { Shift } from '../../types/database'
 
 const inisial = (nama: string) =>
   nama
@@ -27,13 +24,12 @@ const inisial = (nama: string) =>
     .join('')
     .toUpperCase()
 
-/** F-15: daftar akun satpam, tambah akun, ubah data/shift, reset password, aktif/nonaktif */
+/** F-15: daftar akun satpam, tambah akun, ubah data, reset password, aktif/nonaktif */
 export default function KelolaSatpamPage() {
   const { profil, keluar } = useAuth()
   const navigate = useNavigate()
 
   const [daftar, setDaftar] = useState<RingkasSatpam[] | null>(null)
-  const [shifts, setShifts] = useState<Shift[]>([])
   const [error, setError] = useState<string | null>(null)
   const [cari, setCari] = useState('')
   const [tambah, setTambah] = useState(false)
@@ -42,9 +38,7 @@ export default function KelolaSatpamPage() {
 
   const muat = useCallback(async () => {
     try {
-      const [d, s] = await Promise.all([ambilDaftarSatpam(), ambilDaftarShift()])
-      setDaftar(d)
-      setShifts(s)
+      setDaftar(await ambilDaftarSatpam())
       setError(null)
     } catch (e) {
       setError((e as Error).message)
@@ -60,7 +54,6 @@ export default function KelolaSatpamPage() {
     navigate('/login', { replace: true })
   }
 
-  const namaShift = (id: number | null) => shifts.find((s) => s.id === id)
   const kata = cari.trim().toLowerCase()
   const tampil = (daftar ?? []).filter(
     (s) => !kata || s.nama.toLowerCase().includes(kata) || (s.nip ?? '').includes(kata) || s.username.includes(kata),
@@ -72,8 +65,6 @@ export default function KelolaSatpamPage() {
   const nilai = (n: number) => (daftar ? String(n) : <Tulang gelap className="mt-0.5 h-6 w-10" />)
   const angka = [
     { label: 'Satpam aktif', nilai: nilai(aktif.length), warna: 'text-white' },
-    ...shifts.map((sh) => ({ label: `Shift ${sh.nama}`, nilai: nilai(aktif.filter((s) => s.shift_id === sh.id).length), warna: 'text-white' })),
-    { label: 'Belum diatur shift', nilai: nilai(aktif.filter((s) => !s.shift_id).length), warna: 'text-[#f2c06b]' },
     { label: 'Nonaktif', nilai: nilai((daftar ?? []).length - aktif.length), warna: 'text-white/70' },
   ]
 
@@ -88,7 +79,7 @@ export default function KelolaSatpamPage() {
         <div className="flex flex-col gap-4 px-5 pt-6 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:px-8 sm:pt-7">
           <div>
             <h1 className="text-[26px] leading-tight sm:text-[30px] font-semibold tracking-[-0.03em]">Satpam</h1>
-            <p className="mt-1 text-[14px] text-white/60">Akun login, shift, dan password satpam.</p>
+            <p className="mt-1 text-[14px] text-white/60">Akun login dan password satpam. Shift dipilih satpam sendiri saat absen datang.</p>
           </div>
           <button
             onClick={() => setTambah(true)}
@@ -140,12 +131,11 @@ export default function KelolaSatpamPage() {
       </div>
 
       <div className="relative mt-3 overflow-x-auto rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
-        <table className="w-full min-w-[760px] text-left text-[14px]">
+        <table className="w-full min-w-[640px] text-left text-[14px]">
           <thead className="text-[13px] text-redup">
             <tr>
               <th className="px-6 pt-4 pb-3 font-medium">Satpam</th>
               <th className="px-4 pt-4 pb-3 font-medium">No. REG/KTA</th>
-              <th className="px-4 pt-4 pb-3 font-medium">Shift</th>
               <th className="px-4 pt-4 pb-3 font-medium">No. HP</th>
               <th className="px-4 pt-4 pb-3 font-medium">Status</th>
               <th className="px-6 pt-4 pb-3 font-medium">
@@ -167,7 +157,7 @@ export default function KelolaSatpamPage() {
                       </div>
                     </div>
                   </td>
-                  {['w-24', 'w-32', 'w-24', 'w-14 rounded-full', 'w-16 ml-auto'].map((w, k) => (
+                  {['w-24', 'w-24', 'w-14 rounded-full', 'w-16 ml-auto'].map((w, k) => (
                     <td key={k} className="px-4 py-3">
                       <Tulang className={`h-4 ${w}`} />
                     </td>
@@ -176,13 +166,12 @@ export default function KelolaSatpamPage() {
               ))}
             {daftar && tampil.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-6 py-6 text-redup">
+                <td colSpan={5} className="px-6 py-6 text-redup">
                   {kata ? `Tidak ada satpam yang cocok dengan "${cari}".` : 'Belum ada akun satpam.'}
                 </td>
               </tr>
             )}
             {tampil.map((s) => {
-              const sh = namaShift(s.shift_id)
               return (
                 <tr key={s.id} className={s.aktif ? '' : 'text-redup'}>
                   <td className="px-6 py-3">
@@ -197,18 +186,6 @@ export default function KelolaSatpamPage() {
                     </div>
                   </td>
                   <td className="angka px-4 py-3">{s.nip ?? '-'}</td>
-                  <td className="px-4 py-3">
-                    {sh ? (
-                      <>
-                        {sh.nama}{' '}
-                        <span className="angka text-redup">
-                          {formatJamShift(sh.jam_mulai)}–{formatJamShift(sh.jam_selesai)}
-                        </span>
-                      </>
-                    ) : (
-                      <StatusBadge nada="awas">Belum diatur</StatusBadge>
-                    )}
-                  </td>
                   <td className="angka px-4 py-3">{s.no_hp ?? '-'}</td>
                   <td className="px-4 py-3">
                     <StatusBadge nada={s.aktif ? 'aman' : 'netral'}>{s.aktif ? 'Aktif' : 'Nonaktif'}</StatusBadge>
@@ -234,7 +211,6 @@ export default function KelolaSatpamPage() {
 
       {tambah && (
         <DialogTambahSatpam
-          shifts={shifts}
           onTutup={() => setTambah(false)}
           onSimpan={async (p) => {
             await buatSatpam(p)
@@ -249,7 +225,6 @@ export default function KelolaSatpamPage() {
         <DialogUbahSatpam
           key={diubah.id}
           satpam={diubah}
-          shifts={shifts}
           onTutup={() => setDiubahId(null)}
           onSimpanProfil={async (p) => {
             await ubahProfilSatpam(diubah.id, p)

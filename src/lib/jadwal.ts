@@ -7,7 +7,7 @@ import { tanggalWib } from './waktu'
 
 export interface Jadwal {
   tanggal: string // hari dinas 'YYYY-MM-DD' = tanggal jam mulai
-  buka: Date // absen datang mulai boleh
+  buka: Date // sejak kapan hari dinas ini tampil di dashboard admin
   mulai: Date
   selesai: Date
 }
@@ -27,13 +27,23 @@ export function jadwalShift(shift: Shift, tanggal: string): Jadwal {
   return { tanggal, buka, mulai, selesai }
 }
 
-/** Jendela absen datang yang sedang terbuka (kemarin dicek duluan, sama dengan RPC) dan jendela berikutnya */
-export function jendelaDatang(shift: Shift, sekarang: Date): { aktif: Jadwal | null; berikutnya: Jadwal | null } {
-  const hari = tanggalWib(sekarang)
-  const daftar = [-1, 0, 1, 2].map((n) => jadwalShift(shift, geserTanggal(hari, n)))
-  const aktif = daftar.slice(0, 3).find((j) => sekarang >= j.buka && sekarang <= j.selesai) ?? null
-  const berikutnya = daftar.find((j) => j.buka > sekarang) ?? null
-  return { aktif, berikutnya }
+/**
+ * Hari dinas sebuah shift untuk waktu tertentu, sama dengan public.hari_dinas_shift() di database.
+ * Absen dibuka 24 jam: sisa waktu di luar shift dibagi dua, separuh pertama = telat, separuh kedua = lebih awal.
+ */
+export function hariDinas(shift: Shift, waktu: Date): Jadwal {
+  const hari = tanggalWib(waktu)
+  const daftar = [-1, 0, 1].map((n) => jadwalShift(shift, geserTanggal(hari, n)))
+  const awal = (j: Jadwal) => j.mulai.getTime() - (SEHARI - (j.selesai.getTime() - j.mulai.getTime())) / 2
+  return daftar.find((j) => waktu.getTime() >= awal(j) && waktu.getTime() < awal(j) + SEHARI) ?? daftar[1]
+}
+
+/** Shift aktif yang jam mulainya paling dekat, sama dengan public.shift_terdekat() */
+export function shiftTerdekat(shifts: Shift[], waktu: Date): Shift | null {
+  const hari = tanggalWib(waktu)
+  const jarak = (s: Shift) =>
+    Math.min(...[-1, 0, 1].map((n) => Math.abs(waktu.getTime() - jadwalShift(s, geserTanggal(hari, n)).mulai.getTime())))
+  return shifts.reduce<Shift | null>((dekat, s) => (!dekat || jarak(s) < jarak(dekat) ? s : dekat), null)
 }
 
 /** Hari dinas terbaru shift ini yang jendela absennya sudah dibuka (untuk dashboard admin) */
@@ -60,38 +70,22 @@ export function shiftBerjalan(
   return berikut
 }
 
-export type TahapDinas ='belum_datang' | 'bertugas' | 'selesai' | 'tidak_absen_pulang'
+export type TahapDinas = 'belum_datang' | 'bertugas' | 'selesai'
 
 export interface KeadaanBeranda {
   tahap: TahapDinas
-  /** Baris absensi hari dinas yang ditampilkan di beranda (null bila belum absen) */
+  /** Baris absensi yang ditampilkan di beranda (null bila belum absen) */
   absensi: Absensi | null
-  /** Absen datang bisa dilakukan sekarang */
-  datangDibuka: boolean
-  aktif: Jadwal | null
-  berikutnya: Jadwal | null
 }
 
-/** Satpam masih melihat hasil shift yang baru selesai selama beberapa jam sebelum beranda kosong lagi */
-const TAMPILKAN_SETELAH_SELESAI = 12 * 60 * 60 * 1000
+/** Hasil shift yang baru selesai tetap tampil beberapa jam sebelum beranda kembali ke pilihan shift */
+const TAMPILKAN_SETELAH_PULANG = 4 * 60 * 60 * 1000
 
-export function keadaanBeranda(status: StatusSaya, sekarang: Date): KeadaanBeranda | null {
-  if (!status.shift) return null
-  const { aktif, berikutnya } = jendelaDatang(status.shift, sekarang)
-
-  if (status.absensi_terbuka) {
-    return { tahap: 'bertugas', absensi: status.absensi_terbuka, datangDibuka: false, aktif, berikutnya }
-  }
-
+export function keadaanBeranda(status: StatusSaya, sekarang: Date): KeadaanBeranda {
+  if (status.absensi_terbuka) return { tahap: 'bertugas', absensi: status.absensi_terbuka }
   const t = status.absensi_terakhir
-  if (t) {
-    const jadwalSama = aktif != null && new Date(t.jadwal_mulai).getTime() === aktif.mulai.getTime()
-    const baruSelesai = aktif == null && sekarang.getTime() - new Date(t.jadwal_selesai).getTime() < TAMPILKAN_SETELAH_SELESAI
-    if (jadwalSama || baruSelesai) {
-      const tahap: TahapDinas = t.jam_pulang ? 'selesai' : t.jam_datang ? 'tidak_absen_pulang' : 'belum_datang'
-      return { tahap, absensi: t, datangDibuka: false, aktif, berikutnya }
-    }
+  if (t?.jam_pulang && sekarang.getTime() - new Date(t.jam_pulang).getTime() < TAMPILKAN_SETELAH_PULANG) {
+    return { tahap: 'selesai', absensi: t }
   }
-
-  return { tahap: 'belum_datang', absensi: null, datangDibuka: aktif != null, aktif, berikutnya }
+  return { tahap: 'belum_datang', absensi: null }
 }

@@ -1,30 +1,38 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { X } from '@phosphor-icons/react'
-import { dariInputWaktu, keInputWaktu } from '../../../lib/waktu'
+import { ambilDaftarShift } from '../../../lib/satpam'
+import type { NilaiKoreksi } from '../../../lib/koreksi'
+import { dariInputWaktu, formatJamShift, keInputWaktu } from '../../../lib/waktu'
+import type { Shift } from '../../../types/database'
 
 /**
- * F-18: koreksi jam datang/pulang oleh admin. Alasan wajib.
+ * F-18: koreksi shift dan jam datang/pulang oleh admin. Alasan wajib.
  * Status (terlambat/pulang cepat) dihitung ulang oleh trigger di database, bukan di sini.
  */
 export function DialogKoreksi(props: {
   nama: string
-  keterangan: string // 'Shift Pagi, 5 Des 2026'
+  keterangan: string // 'Shift 1, 5 Des 2026'
+  shift: { id: number; nama: string }
   jamDatang: string | null // ISO
   jamPulang: string | null
   alasanLama?: string | null
   onTutup: () => void
-  onSimpan: (nilai: { jamDatang: string | null; jamPulang: string | null; alasan: string }) => Promise<void>
+  onSimpan: (nilai: NilaiKoreksi) => Promise<void>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [datang, setDatang] = useState(keInputWaktu(props.jamDatang))
   const [pulang, setPulang] = useState(keInputWaktu(props.jamPulang))
   const [alasan, setAlasan] = useState('')
+  const [shifts, setShifts] = useState<Shift[]>([])
+  const [shiftId, setShiftId] = useState(props.shift.id)
   const [menyimpan, setMenyimpan] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
+    // gagal dimuat: shift tidak bisa diganti, koreksi jam tetap bisa
+    ambilDaftarShift().then(setShifts, () => {})
   }, [])
 
   async function simpan(e: FormEvent) {
@@ -32,7 +40,12 @@ export function DialogKoreksi(props: {
     setMenyimpan(true)
     setError(null)
     try {
-      await props.onSimpan({ jamDatang: dariInputWaktu(datang), jamPulang: dariInputWaktu(pulang), alasan })
+      await props.onSimpan({
+        jamDatang: dariInputWaktu(datang),
+        jamPulang: dariInputWaktu(pulang),
+        alasan,
+        shiftBaru: shiftId === props.shift.id ? null : (shifts.find((s) => s.id === shiftId) ?? null),
+      })
     } catch (err) {
       setError((err as Error).message)
       setMenyimpan(false)
@@ -70,7 +83,18 @@ export function DialogKoreksi(props: {
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="mt-5 block">
+          <span className="text-[13px] font-medium text-redup">Shift</span>
+          <select value={shiftId} onChange={(e) => setShiftId(Number(e.target.value))} className={`angka ${kolom}`}>
+            {!shifts.some((s) => s.id === props.shift.id) && <option value={props.shift.id}>Shift {props.shift.nama}</option>}
+            {shifts.map((s) => (
+              <option key={s.id} value={s.id}>
+                Shift {s.nama} ({formatJamShift(s.jam_mulai)}–{formatJamShift(s.jam_selesai)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="text-[13px] font-medium text-redup">Jam datang</span>
             <input type="datetime-local" value={datang} onChange={(e) => setDatang(e.target.value)} className={`angka ${kolom}`} />

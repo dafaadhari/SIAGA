@@ -117,7 +117,12 @@ export interface StatusSaya {
   absensi_terbuka: Absensi | null
   absensi_terakhir: Absensi | null
   profil: { nama: string; username: string }
+  /** Shift terdekat menurut jam server = pilihan awal di beranda */
   shift: Shift | null
+  /** Semua shift; yang nonaktif ikut supaya absensi lama tetap punya nama shift */
+  daftar_shift: Shift[]
+  /** Absen terakhir yang lupa absen pulang dan masih bisa diisi */
+  pulang_telat: Absensi | null
   lokasi: Pick<
     Lokasi,
     'nama' | 'latitude' | 'longitude' | 'radius_meter' | 'akurasi_maks_meter' | 'mode_luar_radius' | 'zona_waktu'

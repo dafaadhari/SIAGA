@@ -83,7 +83,7 @@ export default function DashboardPage() {
   const dipilih = semua.find((r) => r.id === dipilihId) ?? semua[0] ?? null
   const barisPopup = popupId ? (semua.find((r) => r.id === popupId) ?? null) : null
   const angka = hitungRingkasan(semua)
-  const berjalan = data ? shiftBerjalan(data.shifts, sekarang) : null
+  const berjalan = data ? shiftBerjalan(data.shifts.filter((s) => s.aktif), sekarang) : null
 
   const kelompokTabel: KelompokShift[] = kelompok.map((k) => ({
     judul: `Shift ${k.shift.nama}`,
@@ -235,6 +235,7 @@ export default function DashboardPage() {
         <DialogKoreksi
           nama={dikoreksi.nama}
           keterangan={`Shift ${dikoreksi.nama_shift}, ${formatTanggalPendek(dikoreksi.tanggal_dinas)}`}
+          shift={{ id: dikoreksi.shift_id, nama: dikoreksi.nama_shift }}
           jamDatang={dikoreksi.jam_datang}
           jamPulang={dikoreksi.jam_pulang}
           alasanLama={dikoreksi.alasan_koreksi}

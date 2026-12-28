@@ -1,11 +1,6 @@
--- Data awal: dua shift dan satu titik kantor.
+-- Data awal: satu titik kantor. Shift 1, 2, 3 dibuat migration 20261228000000_tiga_shift.sql.
 -- GANTI koordinat di bawah dengan titik kantor BPMP yang sebenarnya
 -- (bisa juga lewat menu Pengaturan di aplikasi setelah jadi).
-
-insert into public.shifts (nama, jam_mulai, jam_selesai, toleransi_menit)
-values
-  ('Pagi',  '07:00', '19:00', 15),
-  ('Malam', '19:00', '07:00', 15);
 
 insert into public.lokasi (nama, latitude, longitude, radius_meter, mode_luar_radius)
 values

@@ -13,7 +13,7 @@ const warnaTitik: Record<NadaStatus, string> = {
  */
 export function KartuDinas(props: {
   namaShift: string
-  jamShift: string // '07.00–19.00'
+  jamShift: string // '07.00–15.00'
   jam: string // '06.52'
   detik: string // '14'
   tanggal: string // 'Sabtu, 5 Desember 2026'

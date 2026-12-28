@@ -3,7 +3,7 @@ import { Camera } from '@phosphor-icons/react'
 /** Tombol utama satpam, melayang di bawah layar (area jempol) */
 export function TombolAbsen(props: {
   jenis: 'datang' | 'pulang'
-  keterangan: string // 'Dibuka mulai pukul 06.00'
+  keterangan: string // 'Shift 1 mulai pukul 07.00'
   onClick: () => void
   disabled?: boolean
 }) {

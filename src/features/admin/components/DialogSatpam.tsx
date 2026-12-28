@@ -3,9 +3,7 @@ import { ArrowsClockwise } from '@phosphor-icons/react'
 import { Dialog, kelasKolom, kelasTombolSekunder, kelasTombolUtama } from '../../../components/ui/Dialog'
 import { useKonfirmasi } from '../../../components/ui/Konfirmasi'
 import { buatPasswordAcak, type RingkasSatpam } from '../../../lib/satpam'
-import { formatJamShift } from '../../../lib/waktu'
 import { usernameLogin } from '../../../lib/instansi'
-import type { Shift } from '../../../types/database'
 
 function Kolom({ label, catatan, children }: { label: string; catatan?: string; children: ReactNode }) {
   return (
@@ -14,19 +12,6 @@ function Kolom({ label, catatan, children }: { label: string; catatan?: string; 
       {children}
       {catatan && <span className="mt-1 block text-[12.5px] text-redup">{catatan}</span>}
     </label>
-  )
-}
-
-function PilihShift({ shifts, nilai, onUbah }: { shifts: Shift[]; nilai: number | null; onUbah: (v: number | null) => void }) {
-  return (
-    <select value={nilai ?? ''} onChange={(e) => onUbah(e.target.value ? Number(e.target.value) : null)} className={kelasKolom}>
-      <option value="">Belum diatur</option>
-      {shifts.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.nama} ({formatJamShift(s.jam_mulai)}–{formatJamShift(s.jam_selesai)})
-        </option>
-      ))}
-    </select>
   )
 }
 
@@ -67,9 +52,8 @@ function PesanError({ pesan }: { pesan: string | null }) {
 
 /** Tambah akun satpam. Username default = No. REG/KTA (seperti akun pegawai asli). */
 export function DialogTambahSatpam(props: {
-  shifts: Shift[]
   onTutup: () => void
-  onSimpan: (p: { nama: string; nip: string; username: string; password: string; no_hp: string; shift_id: number | null }) => Promise<void>
+  onSimpan: (p: { nama: string; nip: string; username: string; password: string; no_hp: string }) => Promise<void>
 }) {
   const [nama, setNama] = useState('')
   const [nip, setNip] = useState('')
@@ -77,7 +61,6 @@ export function DialogTambahSatpam(props: {
   const [usernameDiubah, setUsernameDiubah] = useState(false)
   const [password, setPassword] = useState(buatPasswordAcak)
   const [noHp, setNoHp] = useState('')
-  const [shiftId, setShiftId] = useState<number | null>(props.shifts[0]?.id ?? null)
   const [menyimpan, setMenyimpan] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -88,7 +71,7 @@ export function DialogTambahSatpam(props: {
     setMenyimpan(true)
     setError(null)
     try {
-      await props.onSimpan({ nama, nip, username: usernameAkhir, password, no_hp: noHp, shift_id: shiftId })
+      await props.onSimpan({ nama, nip, username: usernameAkhir, password, no_hp: noHp })
     } catch (err) {
       setError((err as Error).message)
       setMenyimpan(false)
@@ -128,14 +111,9 @@ export function DialogTambahSatpam(props: {
             />
           </Kolom>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Kolom label="Shift">
-            <PilihShift shifts={props.shifts} nilai={shiftId} onUbah={setShiftId} />
-          </Kolom>
-          <Kolom label="No. HP (boleh kosong)">
-            <input value={noHp} onChange={(e) => setNoHp(e.target.value)} inputMode="tel" className={`angka ${kelasKolom}`} />
-          </Kolom>
-        </div>
+        <Kolom label="No. HP (boleh kosong)">
+          <input value={noHp} onChange={(e) => setNoHp(e.target.value)} inputMode="tel" className={`angka ${kelasKolom}`} />
+        </Kolom>
         <Kolom label="Password awal" catatan="Minimal 8 karakter. Catat dan berikan ke satpam yang bersangkutan.">
           <KolomPassword nilai={password} onUbah={setPassword} />
         </Kolom>
@@ -162,9 +140,8 @@ export function DialogTambahSatpam(props: {
 /** Ubah data, reset password, dan aktif/nonaktif dalam satu dialog */
 export function DialogUbahSatpam(props: {
   satpam: RingkasSatpam
-  shifts: Shift[]
   onTutup: () => void
-  onSimpanProfil: (p: { nama: string; nip: string; no_hp: string; shift_id: number | null }) => Promise<void>
+  onSimpanProfil: (p: { nama: string; nip: string; no_hp: string }) => Promise<void>
   onResetPassword: (password: string) => Promise<void>
   onSetAktif: (aktif: boolean) => Promise<void>
 }) {
@@ -172,7 +149,6 @@ export function DialogUbahSatpam(props: {
   const [nama, setNama] = useState(s.nama)
   const [nip, setNip] = useState(s.nip ?? '')
   const [noHp, setNoHp] = useState(s.no_hp ?? '')
-  const [shiftId, setShiftId] = useState<number | null>(s.shift_id)
   const [password, setPassword] = useState('')
   const [proses, setProses] = useState<'profil' | 'password' | 'aktif' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -199,7 +175,7 @@ export function DialogUbahSatpam(props: {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            jalankan('profil', () => props.onSimpanProfil({ nama, nip, no_hp: noHp, shift_id: shiftId }), 'Perubahan data sudah disimpan.')
+            jalankan('profil', () => props.onSimpanProfil({ nama, nip, no_hp: noHp }), 'Perubahan data sudah disimpan.')
           }}
           className="mt-5 space-y-4"
         >
@@ -214,9 +190,6 @@ export function DialogUbahSatpam(props: {
               <input value={noHp} onChange={(e) => setNoHp(e.target.value)} inputMode="tel" className={`angka ${kelasKolom}`} />
             </Kolom>
           </div>
-          <Kolom label="Shift">
-            <PilihShift shifts={props.shifts} nilai={shiftId} onUbah={setShiftId} />
-          </Kolom>
           <div className="flex justify-end">
             <button type="submit" disabled={proses != null || !nama.trim()} className={kelasTombolUtama}>
               {proses === 'profil' ? 'Menyimpan…' : 'Simpan perubahan'}

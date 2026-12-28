@@ -102,7 +102,7 @@ export async function buatLaporanExcel(opsi: OpsiLaporan): Promise<Blob> {
     row.getCell('no').value = i + 1
     row.getCell('nama').value = r.nama
     row.getCell('tanggal').value = formatTanggal(r.tanggal_dinas)
-    row.getCell('shift').value = r.nama_shift
+    row.getCell('shift').value = `Shift ${r.nama_shift}`
     row.getCell('jam_datang').value = formatJam(r.jam_datang)
     row.getCell('jam_pulang').value = formatJam(r.jam_pulang)
     row.getCell('status').value = labelStatus(r)

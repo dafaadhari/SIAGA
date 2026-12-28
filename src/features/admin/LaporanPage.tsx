@@ -257,7 +257,7 @@ export default function LaporanPage() {
                     <td className="px-5 py-2.5 text-redup">{i + 1}</td>
                     <td className="px-5 py-2.5 font-medium">{r.nama}</td>
                     <td className="px-5 py-2.5">{formatTanggal(r.tanggal_dinas)}</td>
-                    <td className="px-5 py-2.5">{r.nama_shift}</td>
+                    <td className="px-5 py-2.5 whitespace-nowrap">Shift {r.nama_shift}</td>
                     <td className="px-5 py-2.5">{formatJam(r.jam_datang)}</td>
                     <td className="px-5 py-2.5">{formatJam(r.jam_pulang)}</td>
                     <td className="px-5 py-2.5">

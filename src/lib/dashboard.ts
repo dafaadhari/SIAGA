@@ -1,13 +1,13 @@
 import { supabase } from './supabase'
 import { ambilLaporan } from './laporan'
-import { geserTanggal, jadwalTerakhirDibuka, shiftBerjalan, type Jadwal } from './jadwal'
+import { geserTanggal, jadwalShift, jadwalTerakhirDibuka, shiftBerjalan, type Jadwal } from './jadwal'
 import { sinkronWaktuServer, tanggalWib, waktuServerSekarang } from './waktu'
 import type { LaporanRow, Lokasi, Shift } from '../types/database'
 
 export interface DataDashboard {
-  shifts: Shift[]
+  shifts: Shift[] // termasuk yang nonaktif (absensi lama)
   lokasi: Lokasi | null
-  rows: LaporanRow[] // hari dinas kemarin & hari ini, disaring per shift di kelompokkanPerShift()
+  rows: LaporanRow[] // hari dinas kemarin s.d. besok, disaring per shift di kelompokkanPerShift()
 }
 
 /** Ambil semua yang dibutuhkan dashboard "Hari ini" sekaligus menyinkronkan jam tampilan dengan server */
@@ -17,9 +17,10 @@ export async function ambilDataDashboard(): Promise<DataDashboard> {
   })
   const hari = tanggalWib(waktuServerSekarang())
   const [rShift, rLokasi, rows] = await Promise.all([
-    supabase.from('shifts').select('*').eq('aktif', true).order('jam_mulai'),
+    supabase.from('shifts').select('*').order('jam_mulai'),
     supabase.from('lokasi').select('*').eq('aktif', true).order('id').limit(1).maybeSingle(),
-    ambilLaporan({ dari: geserTanggal(hari, -1), sampai: hari }),
+    // sampai besok: satpam bisa absen lebih awal, mis. 23.10 untuk shift 1 besok
+    ambilLaporan({ dari: geserTanggal(hari, -1), sampai: geserTanggal(hari, 1) }),
     sinkron,
   ])
   if (rShift.error) throw new Error(rShift.error.message)
@@ -36,21 +37,27 @@ export interface KelompokDashboard {
 
 /**
  * Hari dinas yang relevan per shift = hari dinas terbaru yang jendela absennya sudah dibuka.
- * Jadi pukul 08.00 tampil Shift Pagi hari ini DAN Shift Malam yang mulai kemarin (kelompok sendiri).
+ * Jadi pukul 08.00 tampil Shift 1 hari ini DAN Shift 3 yang mulai kemarin (kelompok sendiri).
+ * Hari dinas lain tetap ditampilkan selama masih ada yang bertugas di sana (datang lebih awal atau telat).
+ * Shift nonaktif hanya muncul bila ada isinya.
  */
 export function kelompokkanPerShift(data: DataDashboard, sekarang: Date): KelompokDashboard[] {
   const hasil: KelompokDashboard[] = []
   for (const shift of data.shifts) {
-    const jadwal = jadwalTerakhirDibuka(shift, sekarang)
-    if (!jadwal) continue
-    const rows = data.rows
-      .filter((r) => r.shift_id === shift.id && r.tanggal_dinas === jadwal.tanggal)
-      .sort((a, b) => {
-        if (a.jam_datang && b.jam_datang) return a.jam_datang.localeCompare(b.jam_datang)
-        if (a.jam_datang !== b.jam_datang) return a.jam_datang ? -1 : 1
-        return a.nama.localeCompare(b.nama)
-      })
-    hasil.push({ shift, jadwal, berjalan: jadwal.mulai <= sekarang && sekarang < jadwal.selesai, rows })
+    const utama = jadwalTerakhirDibuka(shift, sekarang)
+    for (const n of [-1, 0, 1]) {
+      const jadwal = jadwalShift(shift, geserTanggal(tanggalWib(sekarang), n))
+      const rows = data.rows
+        .filter((r) => r.shift_id === shift.id && r.tanggal_dinas === jadwal.tanggal)
+        .sort((a, b) => {
+          if (a.jam_datang && b.jam_datang) return a.jam_datang.localeCompare(b.jam_datang)
+          if (a.jam_datang !== b.jam_datang) return a.jam_datang ? -1 : 1
+          return a.nama.localeCompare(b.nama)
+        })
+      const tampil =
+        (jadwal.tanggal === utama?.tanggal && (shift.aktif || rows.length > 0)) || rows.some((r) => r.status_kehadiran === 'sedang_bertugas')
+      if (tampil) hasil.push({ shift, jadwal, berjalan: jadwal.mulai <= sekarang && sekarang < jadwal.selesai, rows })
+    }
   }
   // Shift yang sedang berjalan di atas, sisanya dari yang paling baru mulai
   return hasil.sort((a, b) => Number(b.berjalan) - Number(a.berjalan) || b.jadwal.mulai.getTime() - a.jadwal.mulai.getTime())
