@@ -1,23 +1,23 @@
 import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import type { Profile, Shift } from '../types/database'
+import type { Peran, Profile, Shift } from '../types/database'
 
 export type RingkasSatpam = Pick<Profile, 'id' | 'nama' | 'nip' | 'username' | 'aktif' | 'no_hp'>
 
-/** Daftar akun satpam (RLS: hanya admin yang melihat semua), urut nama. Kolom nip = No. REG/KTA. */
-export async function ambilDaftarSatpam(): Promise<RingkasSatpam[]> {
+/** Daftar akun petugas satu peran (RLS: hanya admin yang melihat semua), urut nama. Kolom nip = No. REG/KTA. */
+export async function ambilDaftarSatpam(peran: Peran = 'satpam'): Promise<RingkasSatpam[]> {
   const { data, error } = await supabase
     .from('profiles')
     .select('id, nama, nip, username, aktif, no_hp')
-    .eq('role', 'satpam')
+    .eq('role', peran)
     .order('nama')
   if (error) throw new Error(error.message)
   return (data ?? []) as RingkasSatpam[]
 }
 
 /** Shift yang dipakai sekarang (shift lama yang nonaktif hanya untuk riwayat) */
-export async function ambilDaftarShift(): Promise<Shift[]> {
-  const { data, error } = await supabase.from('shifts').select('*').eq('aktif', true).order('jam_mulai')
+export async function ambilDaftarShift(peran: Peran = 'satpam'): Promise<Shift[]> {
+  const { data, error } = await supabase.from('shifts').select('*').eq('aktif', true).eq('peran', peran).order('jam_mulai')
   if (error) throw new Error(error.message)
   return (data ?? []) as Shift[]
 }
@@ -57,15 +57,22 @@ async function panggilAdminUsers(body: Record<string, unknown>): Promise<{ user_
   throw new Error(error.message)
 }
 
-export async function buatSatpam(p: {
+export async function buatSatpam(
+  peran: Peran,
+  p: {
   username: string
   password: string
   nama: string
   nip?: string
   no_hp?: string
-}): Promise<string> {
-  const hasil = await panggilAdminUsers({ aksi: 'buat', role: 'satpam', ...p })
-  return hasil.user_id ?? ''
+}): Promise<void> {
+  const { user_id } = await panggilAdminUsers({ aksi: 'buat', role: 'satpam', ...p })
+  if (peran === 'satpam') return
+  // admin-users selalu membuat akun satpam; perannya diganti di sini (RLS: admin)
+  const { data, error } = await supabase.from('profiles').update({ role: peran }).eq('id', user_id).select('id')
+  if (error || !data?.length) {
+    throw new Error(`Akun sudah dibuat, tetapi masih tercatat sebagai satpam. ${error?.message ?? 'Hubungi pengelola aplikasi.'}`)
+  }
 }
 
 export async function resetPasswordSatpam(userId: string, password: string): Promise<void> {

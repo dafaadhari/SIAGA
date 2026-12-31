@@ -2,7 +2,7 @@
 // jadi satpam tidak bisa memilih foto dari galeri.
 // Butuh HTTPS (atau localhost) dan izin kamera.
 
-/** 'user' = kamera depan (absen), 'environment' = kamera belakang (foto kegiatan) */
+/** 'user' = kamera depan (absen), 'environment' = kamera belakang (foto kegiatan & area) */
 export type ArahKamera = 'user' | 'environment'
 
 export async function bukaKamera(video: HTMLVideoElement, arah: ArahKamera = 'user'): Promise<MediaStream> {
@@ -33,7 +33,7 @@ export function tutupKamera(stream: MediaStream | null) {
 
 export interface IsiWatermark {
   nama: string
-  jenis: 'DATANG' | 'PULANG' | 'KEGIATAN'
+  jenis: 'DATANG' | 'PULANG' | 'KEGIATAN' | 'SEBELUM' | 'SESUDAH'
   tanggal: string // 'Sabtu, 5 Des 2026'
   jam: string // '06.52.31' (perkiraan jam server)
   lat: number
@@ -156,7 +156,7 @@ export function gambarCap(ctx: CanvasRenderingContext2D, w: number, h: number, c
   ctx.fillText(cap.tanggal, xGaris + u * 0.6, y - besar * 0.38)
   ctx.fillStyle = '#e6c27a'
   ctx.font = `600 ${kecil * 1.05}px ${FONT_CAP}`
-  const labelJenis = { DATANG: 'Absen datang', PULANG: 'Absen pulang', KEGIATAN: 'Foto kegiatan' }[cap.jenis]
+  const labelJenis = { DATANG: 'Absen datang', PULANG: 'Absen pulang', KEGIATAN: 'Foto kegiatan', SEBELUM: 'Sebelum', SESUDAH: 'Sesudah' }[cap.jenis]
   ctx.fillText(labelJenis, xGaris + u * 0.6, y)
 
   // Baris 2: nama

@@ -8,9 +8,11 @@ import { kelasKolom, kelasTombolSekunder, kelasTombolUtama } from '../../compone
 import { ambilLokasiAktif, bacaKoordinat, simpanLokasi } from '../../lib/lokasi'
 import { simpanShift } from '../../lib/shift'
 import { ambilDaftarShift } from '../../lib/satpam'
+import { ambilArea, simpanArea } from '../../lib/area'
+import { NAMA_PERAN } from '../../lib/peran'
 import { ambilPosisi } from '../../lib/geo'
 import { NAMA_INSTANSI } from '../../lib/instansi'
-import type { Lokasi, Shift } from '../../types/database'
+import type { AreaKerja, Lokasi, Shift } from '../../types/database'
 import { Tulang } from '../../components/ui/Kerangka'
 import { useKonfirmasi } from '../../components/ui/Konfirmasi'
 
@@ -45,19 +47,21 @@ function Pesan({ error, info }: { error: string | null; info: string | null }) {
   return null
 }
 
-/** F-16 & F-17: titik kantor + radius, dan jam shift */
+/** F-16 & F-17: titik kantor + radius, jam shift satpam, jam kerja & area Cleaning Service */
 export default function PengaturanPage() {
   const { profil, keluar } = useAuth()
   const navigate = useNavigate()
   const [lokasi, setLokasi] = useState<Lokasi | null | undefined>(undefined)
   const [shifts, setShifts] = useState<Shift[] | null>(null)
+  const [areas, setAreas] = useState<AreaKerja[] | null>(null)
   const [errorMuat, setErrorMuat] = useState<string | null>(null)
 
   const muat = useCallback(async () => {
     try {
-      const [l, s] = await Promise.all([ambilLokasiAktif(), ambilDaftarShift()])
+      const [l, s, k, a] = await Promise.all([ambilLokasiAktif(), ambilDaftarShift('satpam'), ambilDaftarShift('cs'), ambilArea(true)])
       setLokasi(l)
-      setShifts(s)
+      setShifts([...s, ...k])
+      setAreas(a)
       setErrorMuat(null)
     } catch (e) {
       setErrorMuat((e as Error).message)
@@ -76,7 +80,7 @@ export default function PengaturanPage() {
   return (
     <AdminLayout aktif="pengaturan" namaAdmin={profil?.nama ?? 'Admin'} instansi={NAMA_INSTANSI} onKeluar={keluarAkun}>
       <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.03em] text-dinas sm:text-[30px]">Pengaturan</h1>
-      <p className="mt-1 text-[14px] text-redup">Titik kantor dan jam shift. Perubahan langsung berlaku di HP satpam.</p>
+      <p className="mt-1 text-[14px] text-redup">Titik kantor, jam kerja, dan area. Perubahan langsung berlaku di HP petugas.</p>
 
       {errorMuat && (
         <div role="alert" className="mt-6 flex items-center justify-between gap-4 rounded-[20px] bg-bahaya-muda px-5 py-4">
@@ -110,21 +114,122 @@ export default function PengaturanPage() {
       )}
       {lokasi && <KartuLokasi key={lokasi.id} lokasi={lokasi} onTersimpan={setLokasi} />}
 
-      {shifts && (
-        <section className={`${kartu} mt-6`}>
-          <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Shift</h2>
+      {shifts && (['satpam', 'cs'] as const).map((peran) => (
+        <section key={peran} className={`${kartu} mt-6`}>
+          <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">{peran === 'cs' ? `Jam kerja ${NAMA_PERAN.cs}` : 'Shift satpam'}</h2>
           <p className="mt-0.5 text-[13px] text-redup">
-            Satpam memilih shift saat absen datang dan bisa absen 24 jam; yang lewat toleransi tercatat terlambat. Perubahan berlaku untuk absen
-            berikutnya.
+            {peran === 'cs'
+              ? 'Satu shift, pagi sampai sore. Datang lewat toleransi tercatat terlambat.'
+              : 'Satpam memilih shift saat absen datang dan bisa absen 24 jam; yang lewat toleransi tercatat terlambat.'}{' '}
+            Perubahan berlaku untuk absen berikutnya.
           </p>
           <div className="mt-4 divide-y divide-garis">
-            {shifts.map((s) => (
+            {shifts.filter((s) => s.peran === peran).map((s) => (
               <BarisShift key={s.id} shift={s} onTersimpan={(baru) => setShifts((l) => l?.map((x) => (x.id === baru.id ? baru : x)) ?? null)} />
             ))}
           </div>
         </section>
-      )}
+      ))}
+
+      {areas && <KartuArea areas={areas} onTersimpan={async () => setAreas(await ambilArea(true))} />}
     </AdminLayout>
+  )
+}
+
+/** Area yang dibersihkan Cleaning Service. Area tidak dihapus, hanya dinonaktifkan, supaya laporan lama tetap utuh. */
+function KartuArea({ areas, onTersimpan }: { areas: AreaKerja[]; onTersimpan: () => Promise<void> }) {
+  const [baru, setBaru] = useState('')
+  const [proses, setProses] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
+
+  async function simpan(p: Parameters<typeof simpanArea>[0], pesan: string): Promise<boolean> {
+    setProses(true)
+    setError(null)
+    setInfo(null)
+    try {
+      await simpanArea(p)
+      await onTersimpan()
+      setInfo(pesan)
+      return true
+    } catch (e) {
+      setError((e as Error).message)
+      return false
+    } finally {
+      setProses(false)
+    }
+  }
+
+  return (
+    <section className={`${kartu} mt-6`}>
+      <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Area kerja {NAMA_PERAN.cs}</h2>
+      <p className="mt-0.5 text-[13px] text-redup">Daftar ini tampil di HP petugas. Area yang dinonaktifkan hilang dari HP, tetapi laporannya tetap ada.</p>
+      <ul className="mt-4 divide-y divide-garis">
+        {areas.map((a) => (
+          <BarisArea key={a.id} area={a} proses={proses} onSimpan={simpan} />
+        ))}
+      </ul>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault()
+          const urutan = Math.max(0, ...areas.map((a) => a.urutan)) + 1
+          if (await simpan({ nama: baru, aktif: true, urutan }, `Area ${baru.trim()} ditambahkan.`)) setBaru('')
+        }}
+        className="mt-4 flex flex-col gap-3 border-t border-garis pt-4 sm:flex-row"
+      >
+        <input
+          value={baru}
+          onChange={(e) => setBaru(e.target.value)}
+          aria-label="Nama area baru"
+          placeholder="Nama area baru, contoh: Toilet lantai 2"
+          className={`${kolomTabel} w-full sm:flex-1`}
+        />
+        <button type="submit" disabled={proses || !baru.trim()} className={kelasTombolUtama}>
+          Tambah area
+        </button>
+      </form>
+      {(error || info) && (
+        <div className="mt-3">
+          <Pesan error={error} info={info} />
+        </div>
+      )}
+    </section>
+  )
+}
+
+function BarisArea(props: { area: AreaKerja; proses: boolean; onSimpan: (p: Parameters<typeof simpanArea>[0], pesan: string) => Promise<boolean> }) {
+  const { area, proses } = props
+  const [nama, setNama] = useState(area.nama)
+  const berubah = nama.trim() !== area.nama
+  return (
+    <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+      <input
+        value={nama}
+        onChange={(e) => setNama(e.target.value)}
+        aria-label={`Nama area ${area.nama}`}
+        className={`${kolomTabel} w-full sm:flex-1 ${area.aktif ? '' : 'text-redup line-through'}`}
+      />
+      <div className="flex gap-3 [&>button]:flex-1 sm:[&>button]:flex-none">
+        {berubah && (
+          <button
+            type="button"
+            disabled={proses || !nama.trim()}
+            onClick={() => props.onSimpan({ ...area, nama }, `Nama area diganti menjadi ${nama.trim()}.`)}
+            className={kelasTombolUtama}
+          >
+            Simpan nama
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={proses}
+          onClick={() => props.onSimpan({ ...area, aktif: !area.aktif }, `Area ${area.nama} ${area.aktif ? 'dinonaktifkan' : 'diaktifkan lagi'}.`)}
+          className={`${kelasTombolSekunder} sm:w-32`}
+        >
+          {area.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+        </button>
+      </div>
+    </li>
   )
 }
 
@@ -198,7 +303,7 @@ function KartuLokasi({ lokasi, onTersimpan }: { lokasi: Lokasi; onTersimpan: (l:
   async function simpan() {
     const ya = await konfirmasiLokasi.tanya({
       judul: 'Simpan titik kantor?',
-      pesan: `Area absen semua satpam berubah ke titik ini dengan radius ${radiusAngka} m.`,
+      pesan: `Area absen semua petugas berubah ke titik ini dengan radius ${radiusAngka} m.`,
       ya: 'Simpan lokasi',
     })
     if (!ya) return
@@ -209,7 +314,7 @@ function KartuLokasi({ lokasi, onTersimpan }: { lokasi: Lokasi; onTersimpan: (l:
       const isian = { nama, latitude: lat, longitude: lng, radius_meter: radiusAngka, akurasi_maks_meter: akurasiAngka, mode_luar_radius: mode }
       await simpanLokasi(lokasi.id, isian)
       onTersimpan({ ...lokasi, ...isian, nama: nama.trim() })
-      setInfo('Titik kantor tersimpan. Satpam yang sedang membuka aplikasi perlu memuat ulang halaman.')
+      setInfo('Titik kantor tersimpan. Petugas yang sedang membuka aplikasi perlu memuat ulang halaman.')
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -220,7 +325,7 @@ function KartuLokasi({ lokasi, onTersimpan }: { lokasi: Lokasi; onTersimpan: (l:
   return (
     <section className={`${kartu} mt-6`}>
       <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Titik kantor</h2>
-      <p className="mt-0.5 text-[13px] text-redup">Geser penanda atau klik peta. Satpam hanya bisa absen di dalam lingkaran.</p>
+      <p className="mt-0.5 text-[13px] text-redup">Geser penanda atau klik peta. Petugas hanya bisa absen di dalam lingkaran.</p>
 
       <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="h-[320px] sm:h-[420px] lg:h-[520px]">
@@ -281,8 +386,8 @@ function KartuLokasi({ lokasi, onTersimpan }: { lokasi: Lokasi; onTersimpan: (l:
           </div>
 
           <div>
-            <p className="text-[13px] font-medium text-redup">Bila satpam di luar area</p>
-            <div className="mt-1.5 grid grid-cols-2 rounded-2xl bg-kertas p-1" role="radiogroup" aria-label="Bila satpam di luar area">
+            <p className="text-[13px] font-medium text-redup">Bila petugas di luar area</p>
+            <div className="mt-1.5 grid grid-cols-2 rounded-2xl bg-kertas p-1" role="radiogroup" aria-label="Bila petugas di luar area">
               {(['tolak', 'tandai'] as const).map((m) => {
                 const aktif = m === mode
                 return (

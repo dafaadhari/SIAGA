@@ -22,7 +22,7 @@ const menu: { id: MenuAdmin; label: string; href: string; ikon: Icon }[] = [
   { id: 'absensi', label: 'Data absensi', href: '/admin/absensi', ikon: ClipboardText },
   { id: 'laporan', label: 'Laporan', href: '/admin/laporan', ikon: FileText },
   { id: 'performa', label: 'Performa', href: '/admin/performa', ikon: ChartBar },
-  { id: 'satpam', label: 'Satpam', href: '/admin/satpam', ikon: UsersThree },
+  { id: 'satpam', label: 'Petugas', href: '/admin/satpam', ikon: UsersThree },
   { id: 'pengaturan', label: 'Pengaturan', href: '/admin/pengaturan', ikon: GearSix },
 ]
 

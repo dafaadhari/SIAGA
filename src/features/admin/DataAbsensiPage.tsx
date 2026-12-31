@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CalendarBlank, CaretDown, CaretLeft, CaretRight, ClipboardText } from '@phosphor-icons/react'
 import { useAuth } from '../auth/AuthProvider'
@@ -7,6 +7,7 @@ import { TabelAbsensi, type KelompokShift } from './components/TabelAbsensi'
 import { PanelDetail } from './components/PanelDetail'
 import { DialogKoreksi } from './components/DialogKoreksi'
 import { PopoverRentang, PopoverSatpam, useTutupPopover } from './components/PopoverFilter'
+import { PilihUnit } from './components/PilihUnit'
 import { KerangkaTabel, Tulang } from '../../components/ui/Kerangka'
 import { Kosong } from '../../components/ui/Kosong'
 import { Lembar } from '../../components/ui/Lembar'
@@ -18,9 +19,10 @@ import { urlFotoBanyak } from '../../lib/absen'
 import { koreksiAbsensi } from '../../lib/koreksi'
 import { statusRingkas } from '../../lib/status'
 import { formatRentang, periodePreset, type PresetPeriode } from '../../lib/periode'
+import { NAMA_PERAN, useUnit } from '../../lib/peran'
 import { NAMA_INSTANSI } from '../../lib/instansi'
 import { formatJam, formatTanggalPanjang, formatTanggalPendek } from '../../lib/waktu'
-import type { LaporanRow } from '../../types/database'
+import type { LaporanRow, Peran } from '../../types/database'
 
 const PRESET: { id: PresetPeriode; label: string }[] = [
   { id: 'hari', label: 'Hari ini' },
@@ -73,6 +75,12 @@ type Popover = 'rentang' | 'satpam' | null
 
 /** F-13 & F-18: semua absensi dengan saringan periode, satpam, status; koreksi dengan alasan */
 export default function DataAbsensiPage() {
+  const [unit, setUnit] = useUnit()
+  // key: saringan & pilihan kembali ke awal saat unit diganti
+  return <Isi key={unit} peran={unit} pilihUnit={<PilihUnit unit={unit} onUnit={setUnit} />} />
+}
+
+function Isi({ peran, pilihUnit }: { peran: Peran; pilihUnit: ReactNode }) {
   const { profil, keluar } = useAuth()
   const navigate = useNavigate()
 
@@ -96,15 +104,17 @@ export default function DataAbsensiPage() {
   const [info, setInfo] = useState<string | null>(null)
 
   const { dari, sampai } = periode
+  const cs = peran === 'cs'
+  const semuaPetugas = cs ? 'Semua petugas' : 'Semua satpam'
 
   useEffect(() => {
-    ambilDaftarSatpam()
+    ambilDaftarSatpam(peran)
       .then(setDaftarSatpam)
       .catch(() => setDaftarSatpam([]))
     ambilLokasiAktif()
       .then((l) => setRadius(l?.radius_meter ?? 0))
       .catch(() => setRadius(0))
-  }, [])
+  }, [peran])
 
   /** diam = muat ulang tanpa mengosongkan tabel (setelah koreksi) */
   const muat = useCallback(
@@ -112,7 +122,7 @@ export default function DataAbsensiPage() {
       if (!diam) setMemuat(true)
       setErrorMuat(null)
       try {
-        const r = await ambilLaporan({ dari, sampai, userId })
+        const r = await ambilLaporan({ dari, sampai, userId, peran })
         // Terbaru di atas: tanggal, lalu shift yang mulai paling akhir, lalu nama
         r.sort(
           (a, b) =>
@@ -125,7 +135,7 @@ export default function DataAbsensiPage() {
         setMemuat(false)
       }
     },
-    [dari, sampai, userId],
+    [dari, sampai, userId, peran],
   )
 
   useEffect(() => {
@@ -217,11 +227,15 @@ export default function DataAbsensiPage() {
           akurasi: r.akurasi_pulang,
         }}
         radius={radius}
-        kegiatan={{
-          jam: r.jam_kegiatan ? formatJam(r.jam_kegiatan) : null,
-          foto: r.foto_kegiatan ? (urlFoto[r.foto_kegiatan] ?? null) : null,
-          catatan: r.catatan_kegiatan,
-        }}
+        kegiatan={
+          cs
+            ? undefined
+            : {
+                jam: r.jam_kegiatan ? formatJam(r.jam_kegiatan) : null,
+                foto: r.foto_kegiatan ? (urlFoto[r.foto_kegiatan] ?? null) : null,
+                catatan: r.catatan_kegiatan,
+              }
+        }
         catatan={[r.catatan, r.dikoreksi && r.alasan_koreksi ? `Dikoreksi admin: ${r.alasan_koreksi}` : null].filter(Boolean).join('. ')}
         onKoreksi={() => {
           setInfo(null)
@@ -234,6 +248,7 @@ export default function DataAbsensiPage() {
 
   return (
     <AdminLayout aktif="absensi" namaAdmin={profil?.nama ?? 'Admin'} instansi={NAMA_INSTANSI} onKeluar={keluarAkun}>
+      {pilihUnit}
       {/* Panel biru: judul, filter, jumlah per status (sel = saringan) */}
       <section className="relative isolate z-10 rounded-[28px] bg-dinas text-white">
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[28px]" aria-hidden="true">
@@ -243,7 +258,7 @@ export default function DataAbsensiPage() {
 
         <div className="px-5 pt-6 sm:px-8 sm:pt-7">
           <h1 className="text-[26px] leading-tight sm:text-[30px] font-semibold tracking-[-0.03em]">Data absensi</h1>
-          <p className="mt-1 text-[14px] text-white/60">Semua absensi satpam. Pilih baris untuk melihat foto atau mengoreksi jam.</p>
+          <p className="mt-1 text-[14px] text-white/60">Semua absensi {cs ? NAMA_PERAN.cs : 'satpam'}. Pilih baris untuk melihat foto atau mengoreksi jam.</p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <div
@@ -307,11 +322,12 @@ export default function DataAbsensiPage() {
                 aria-expanded={pop === 'satpam'}
                 className="flex h-11 w-full items-center justify-between gap-6 rounded-2xl bg-white/[0.08] px-4 text-[14px] font-medium ring-1 ring-white/10 hover:bg-white/[0.14]"
               >
-                {satpamDipilih?.nama ?? 'Semua satpam'} <CaretDown size={14} className="text-white/60" />
+                {satpamDipilih?.nama ?? semuaPetugas} <CaretDown size={14} className="text-white/60" />
               </button>
               {pop === 'satpam' && (
                 <div className="absolute top-full left-0 z-30 mt-2">
                   <PopoverSatpam
+                    labelSemua={semuaPetugas}
                     daftar={daftarSatpam}
                     dipilih={userId}
                     onPilih={(id) =>
@@ -416,7 +432,7 @@ export default function DataAbsensiPage() {
           <Kosong
             ikon={ClipboardText}
             judul={saring === 'semua' ? 'Belum ada absensi' : `Tidak ada absensi "${aturan.label.toLowerCase()}"`}
-            keterangan="Coba pilih periode lain atau satpam lain."
+            keterangan="Coba pilih periode lain atau petugas lain."
           />
         </div>
       )}
@@ -440,6 +456,7 @@ export default function DataAbsensiPage() {
           nama={dikoreksi.nama}
           keterangan={`Shift ${dikoreksi.nama_shift}, ${formatTanggalPendek(dikoreksi.tanggal_dinas)}`}
           shift={{ id: dikoreksi.shift_id, nama: dikoreksi.nama_shift }}
+          peran={peran}
           jamDatang={dikoreksi.jam_datang}
           jamPulang={dikoreksi.jam_pulang}
           alasanLama={dikoreksi.alasan_koreksi}

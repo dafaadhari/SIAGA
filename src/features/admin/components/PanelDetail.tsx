@@ -134,7 +134,7 @@ export function PanelDetail(props: {
       )}
 
       <div className="mt-3 mb-4 text-[13px]">
-        <p className="text-redup">Catatan satpam</p>
+        <p className="text-redup">Catatan petugas</p>
         <p className="mt-0.5">{props.catatan || 'Tidak ada catatan'}</p>
       </div>
 

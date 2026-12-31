@@ -50,8 +50,9 @@ function PesanError({ pesan }: { pesan: string | null }) {
   )
 }
 
-/** Tambah akun satpam. Username default = No. REG/KTA (seperti akun pegawai asli). */
+/** Tambah akun petugas. Username default = No. REG/KTA (seperti akun pegawai asli). */
 export function DialogTambahSatpam(props: {
+  sebutan: 'satpam' | 'petugas'
   onTutup: () => void
   onSimpan: (p: { nama: string; nip: string; username: string; password: string; no_hp: string }) => Promise<void>
 }) {
@@ -79,7 +80,7 @@ export function DialogTambahSatpam(props: {
   }
 
   return (
-    <Dialog judul="Tambah satpam" keterangan="Akun baru langsung bisa dipakai login dari HP." onTutup={props.onTutup} lebar={520}>
+    <Dialog judul={`Tambah ${props.sebutan}`} keterangan="Akun baru langsung bisa dipakai login dari HP." onTutup={props.onTutup} lebar={520}>
       <form onSubmit={simpan} className="mt-5 space-y-4">
         <Kolom label="Nama lengkap">
           <input value={nama} onChange={(e) => setNama(e.target.value)} required className={kelasKolom} placeholder="Contoh: Kasda" />
@@ -114,7 +115,7 @@ export function DialogTambahSatpam(props: {
         <Kolom label="No. HP (boleh kosong)">
           <input value={noHp} onChange={(e) => setNoHp(e.target.value)} inputMode="tel" className={`angka ${kelasKolom}`} />
         </Kolom>
-        <Kolom label="Password awal" catatan="Minimal 8 karakter. Catat dan berikan ke satpam yang bersangkutan.">
+        <Kolom label="Password awal" catatan="Minimal 8 karakter. Catat dan berikan ke yang bersangkutan.">
           <KolomPassword nilai={password} onUbah={setPassword} />
         </Kolom>
 
@@ -129,7 +130,7 @@ export function DialogTambahSatpam(props: {
             disabled={menyimpan || !nama.trim() || usernameAkhir.length < 3 || password.length < 8}
             className={kelasTombolUtama}
           >
-            {menyimpan ? 'Menyimpan…' : 'Tambah satpam'}
+            {menyimpan ? 'Menyimpan…' : `Tambah ${props.sebutan}`}
           </button>
         </div>
       </form>
@@ -199,7 +200,7 @@ export function DialogUbahSatpam(props: {
 
         <div className="mt-5 border-t border-garis pt-5">
           <p className="text-[14px] font-semibold text-dinas">Reset password</p>
-          <p className="mt-0.5 text-[13px] text-redup">Password lama langsung tidak berlaku. Berikan password baru ke satpam.</p>
+          <p className="mt-0.5 text-[13px] text-redup">Password lama langsung tidak berlaku. Berikan password baru ke petugas.</p>
           <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
               <KolomPassword nilai={password} onUbah={setPassword} />
@@ -210,7 +211,7 @@ export function DialogUbahSatpam(props: {
               onClick={async () => {
                 const ya = await konfirmasi.tanya({
                   judul: `Ganti password ${s.nama}?`,
-                  pesan: 'Password lama langsung tidak berlaku. Pastikan password baru sudah dicatat untuk diberikan ke satpam.',
+                  pesan: 'Password lama langsung tidak berlaku. Pastikan password baru sudah dicatat untuk diberikan ke petugas.',
                   ya: 'Ganti password',
                 })
                 if (ya) jalankan('password', () => props.onResetPassword(password), `Password ${s.nama} sudah diganti menjadi: ${password}`)
@@ -226,7 +227,7 @@ export function DialogUbahSatpam(props: {
           <div>
             <p className="text-[14px] font-semibold text-dinas">{s.aktif ? 'Akun aktif' : 'Akun nonaktif'}</p>
             <p className="mt-0.5 text-[13px] text-redup">
-              {s.aktif ? 'Nonaktifkan bila satpam tidak bertugas lagi. Riwayat absennya tetap tersimpan.' : 'Satpam ini tidak bisa login.'}
+              {s.aktif ? 'Nonaktifkan bila petugas tidak bertugas lagi. Riwayat absennya tetap tersimpan.' : 'Petugas ini tidak bisa login.'}
             </p>
           </div>
           <button
@@ -237,11 +238,11 @@ export function DialogUbahSatpam(props: {
                 s.aktif
                   ? {
                       judul: `Nonaktifkan ${s.nama}?`,
-                      pesan: 'Satpam ini tidak bisa login sampai diaktifkan lagi. Riwayat absensinya tetap tersimpan.',
+                      pesan: 'Petugas ini tidak bisa login sampai diaktifkan lagi. Riwayat absensinya tetap tersimpan.',
                       ya: 'Nonaktifkan',
                       nada: 'bahaya',
                     }
-                  : { judul: `Aktifkan lagi ${s.nama}?`, pesan: 'Satpam ini bisa login dan absen lagi.', ya: 'Aktifkan' },
+                  : { judul: `Aktifkan lagi ${s.nama}?`, pesan: 'Petugas ini bisa login dan absen lagi.', ya: 'Aktifkan' },
               )
               if (ya) jalankan('aktif', () => props.onSetAktif(!s.aktif))
             }}

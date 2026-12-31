@@ -1,13 +1,17 @@
 // Tipe ditulis tangan sesuai supabase/migrations/20261203000000_init.sql.
 // Bisa diganti hasil generate: `npx supabase gen types typescript --project-id <id>`
 
-export type Role = 'satpam' | 'admin'
+/** Petugas yang absen dari HP: satpam atau Cleaning Service */
+export type Peran = 'satpam' | 'cs'
+export type Role = Peran | 'admin'
 export type StatusDatang = 'tepat_waktu' | 'terlambat'
 export type StatusPulang = 'tepat_waktu' | 'pulang_cepat'
 export type StatusKehadiran = 'tidak_hadir' | 'tidak_absen_pulang' | 'sedang_bertugas' | 'selesai'
 export type JenisAbsen = 'datang' | 'pulang'
-/** Jenis foto yang diambil satpam: dua absen + satu foto kegiatan per hari dinas */
-export type JenisFoto = JenisAbsen | 'kegiatan'
+/** Langkah pekerjaan area Cleaning Service = foto sebelum dan sesudah dibersihkan */
+export type LangkahArea = 'sebelum' | 'sesudah'
+/** Jenis foto: dua absen, foto kegiatan (satpam, sekali per hari dinas), foto area (Cleaning Service) */
+export type JenisFoto = JenisAbsen | 'kegiatan' | LangkahArea
 
 export interface Shift {
   id: number
@@ -19,6 +23,7 @@ export interface Shift {
   buka_sebelum_menit: number
   tutup_setelah_menit: number
   aktif: boolean
+  peran: Peran
 }
 
 export interface Lokasi {
@@ -109,6 +114,42 @@ export interface LaporanRow extends Absensi {
   username: string
   nama_shift: string
   status_kehadiran: StatusKehadiran
+  peran: Role
+}
+
+/** Area yang dibersihkan Cleaning Service (diatur admin di Pengaturan) */
+export interface AreaKerja {
+  id: number
+  nama: string
+  urutan: number
+  aktif: boolean
+}
+
+/** Satu kali pembersihan area, ditulis hanya lewat RPC catat_pekerjaan() */
+export interface PekerjaanArea {
+  id: string
+  absensi_id: string
+  user_id: string
+  area_id: number
+  jam_mulai: string
+  foto_sebelum: string
+  jarak_sebelum: number | null
+  akurasi_sebelum: number | null
+  jam_selesai: string | null
+  foto_sesudah: string | null
+  jarak_sesudah: number | null
+  akurasi_sesudah: number | null
+  catatan: string | null
+}
+
+/** Baris dari view v_laporan_pekerjaan */
+export interface LaporanPekerjaan extends PekerjaanArea {
+  tanggal_dinas: string
+  jam_pulang: string | null
+  nama: string
+  nip: string | null
+  nama_area: string
+  lama_menit: number | null
 }
 
 /** Hasil RPC status_saya() */

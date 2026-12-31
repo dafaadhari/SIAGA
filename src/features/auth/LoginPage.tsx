@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { Camera, Clock, Eye, EyeSlash, MapPin, SignIn } from '@phosphor-icons/react'
 import { LogoRcp } from '../../components/ui/LogoRcp'
 import { KODE_INSTANSI, NAMA_INSTANSI, usernameLogin } from '../../lib/instansi'
+import { rumahPeran } from '../../lib/peran'
 import { useAuth } from './AuthProvider'
 
 const KEUNGGULAN = [
@@ -23,7 +24,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
 
-  if (profil) return <Navigate to={profil.role === 'admin' ? '/admin' : '/satpam'} replace />
+  if (profil) return <Navigate to={rumahPeran(profil.role)} replace />
 
   async function kirim(e: FormEvent) {
     e.preventDefault()

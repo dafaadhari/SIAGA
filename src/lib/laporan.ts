@@ -1,11 +1,13 @@
 import { supabase } from './supabase'
-import type { LaporanRow } from '../types/database'
+import type { LaporanRow, Peran } from '../types/database'
 
 /** Ambil baris laporan (RLS: admin melihat semua, satpam hanya miliknya) */
 export async function ambilLaporan(params: {
   dari: string
   sampai: string
   userId?: string | null
+  /** Kosong = semua peran */
+  peran?: Peran
 }): Promise<LaporanRow[]> {
   let q = supabase
     .from('v_laporan_absensi')
@@ -15,6 +17,7 @@ export async function ambilLaporan(params: {
     .order('tanggal_dinas', { ascending: true })
     .order('nama', { ascending: true })
   if (params.userId) q = q.eq('user_id', params.userId)
+  if (params.peran) q = q.eq('peran', params.peran)
 
   // PostgREST membatasi 1000 baris per permintaan; ambil bertahap
   const hasil: LaporanRow[] = []

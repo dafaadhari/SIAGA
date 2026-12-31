@@ -40,7 +40,7 @@ export async function koreksiAbsensi(
     .update({ jam_datang: p.jamDatang, jam_pulang: p.jamPulang, alasan_koreksi: alasan, ...gantiShift })
     .eq('id', id)
     .select('id')
-  if (error?.code === '23505') throw new Error('Satpam ini sudah punya absensi lain di shift dan hari dinas itu.')
+  if (error?.code === '23505') throw new Error('Petugas ini sudah punya absensi lain di shift dan hari dinas itu.')
   if (error) throw new Error(error.message)
   if (!data?.length) throw new Error('Absensi tidak ditemukan atau akun ini tidak berhak mengoreksinya.')
 }

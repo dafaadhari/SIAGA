@@ -1,8 +1,8 @@
 import { supabase } from './supabase'
 import { ambilLaporan } from './laporan'
 import { geserTanggal, jadwalShift, jadwalTerakhirDibuka, shiftBerjalan, type Jadwal } from './jadwal'
-import { sinkronWaktuServer, tanggalWib, waktuServerSekarang } from './waktu'
-import type { LaporanRow, Lokasi, Shift } from '../types/database'
+import { formatDurasi, formatJamShift, sinkronWaktuServer, tanggalWib, waktuServerSekarang } from './waktu'
+import type { LaporanRow, Lokasi, Peran, Shift } from '../types/database'
 
 export interface DataDashboard {
   shifts: Shift[] // termasuk yang nonaktif (absensi lama)
@@ -11,16 +11,16 @@ export interface DataDashboard {
 }
 
 /** Ambil semua yang dibutuhkan dashboard "Hari ini" sekaligus menyinkronkan jam tampilan dengan server */
-export async function ambilDataDashboard(): Promise<DataDashboard> {
+export async function ambilDataDashboard(peran: Peran): Promise<DataDashboard> {
   const sinkron = supabase.rpc('status_saya').then(({ data }) => {
     if (data?.waktu_server) sinkronWaktuServer(data.waktu_server)
   })
   const hari = tanggalWib(waktuServerSekarang())
   const [rShift, rLokasi, rows] = await Promise.all([
-    supabase.from('shifts').select('*').order('jam_mulai'),
+    supabase.from('shifts').select('*').eq('peran', peran).order('jam_mulai'),
     supabase.from('lokasi').select('*').eq('aktif', true).order('id').limit(1).maybeSingle(),
     // sampai besok: satpam bisa absen lebih awal, mis. 23.10 untuk shift 1 besok
-    ambilLaporan({ dari: geserTanggal(hari, -1), sampai: geserTanggal(hari, 1) }),
+    ambilLaporan({ dari: geserTanggal(hari, -1), sampai: geserTanggal(hari, 1), peran }),
     sinkron,
   ])
   if (rShift.error) throw new Error(rShift.error.message)
@@ -75,20 +75,44 @@ export function hitungRingkasan(rows: LaporanRow[]) {
 
 export { shiftBerjalan }
 
+/** '07.00–15.00' */
+export const jamShift = (s: Shift) => `${formatJamShift(s.jam_mulai)}–${formatJamShift(s.jam_selesai)}`
+
+/** Shift yang berjalan (atau berikutnya) untuk panel ringkasan: progres 0..1 dan sisa waktu */
+export function ringkasanShift(
+  berjalan: ReturnType<typeof shiftBerjalan>,
+  sekarang: Date,
+): { nama: string; jam: string; progres: number; sisa: string; judul?: string } {
+  if (!berjalan) return { nama: '-', jam: '', progres: 0, sisa: 'Belum ada shift aktif', judul: 'Belum ada shift aktif' }
+  const { shift, jadwal } = berjalan
+  const dasar = { nama: shift.nama, jam: jamShift(shift) }
+  if (!berjalan.berjalan) {
+    return { ...dasar, progres: 0, sisa: `Mulai ${formatDurasi(jadwal.mulai.getTime() - sekarang.getTime())} lagi`, judul: `Shift ${shift.nama} berikutnya` }
+  }
+  const total = jadwal.selesai.getTime() - jadwal.mulai.getTime()
+  return {
+    ...dasar,
+    progres: Math.min(1, Math.max(0, (sekarang.getTime() - jadwal.mulai.getTime()) / total)),
+    sisa: `Berakhir ${formatDurasi(jadwal.selesai.getTime() - sekarang.getTime())} lagi`,
+  }
+}
+
 /**
- * Pantau perubahan tabel absensi secara langsung (Realtime).
- * Butuh tabel absensi terdaftar di publication supabase_realtime (lihat migration realtime).
+ * Pantau perubahan tabel absensi & pekerjaan area secara langsung (Realtime).
+ * Butuh kedua tabel terdaftar di publication supabase_realtime (lihat migration realtime).
  * Mengembalikan fungsi untuk berhenti.
  */
 export function pantauAbsensi(onUbah: () => void, onStatus?: (tersambung: boolean) => void): () => void {
   let tunda: ReturnType<typeof setTimeout> | undefined
+  // beberapa perubahan beruntun (mis. seed) cukup dimuat ulang sekali
+  const ubah = () => {
+    clearTimeout(tunda)
+    tunda = setTimeout(onUbah, 400)
+  }
   const kanal = supabase
     .channel('absensi-dashboard')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'absensi' }, () => {
-      // beberapa perubahan beruntun (mis. seed) cukup dimuat ulang sekali
-      clearTimeout(tunda)
-      tunda = setTimeout(onUbah, 400)
-    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'absensi' }, ubah)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'pekerjaan_area' }, ubah)
     .subscribe((status) => onStatus?.(status === 'SUBSCRIBED'))
   return () => {
     clearTimeout(tunda)

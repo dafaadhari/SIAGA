@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MagnifyingGlass, PencilSimple, UserPlus } from '@phosphor-icons/react'
 import { useAuth } from '../auth/AuthProvider'
 import { AdminLayout } from './components/AdminLayout'
 import { DialogTambahSatpam, DialogUbahSatpam } from './components/DialogSatpam'
+import { PilihUnit } from './components/PilihUnit'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Tulang } from '../../components/ui/Kerangka'
 import {
@@ -15,6 +16,8 @@ import {
   type RingkasSatpam,
 } from '../../lib/satpam'
 import { NAMA_INSTANSI, usernameLogin } from '../../lib/instansi'
+import { NAMA_PERAN, useUnit } from '../../lib/peran'
+import type { Peran } from '../../types/database'
 
 const inisial = (nama: string) =>
   nama
@@ -24,8 +27,16 @@ const inisial = (nama: string) =>
     .join('')
     .toUpperCase()
 
-/** F-15: daftar akun satpam, tambah akun, ubah data, reset password, aktif/nonaktif */
+/** F-15: daftar akun petugas (satpam / Cleaning Service), tambah akun, ubah data, reset password, aktif/nonaktif */
 export default function KelolaSatpamPage() {
+  const [unit, setUnit] = useUnit()
+  // key: saringan & pilihan kembali ke awal saat unit diganti
+  return <Isi key={unit} peran={unit} pilihUnit={<PilihUnit unit={unit} onUnit={setUnit} />} />
+}
+
+function Isi({ peran, pilihUnit }: { peran: Peran; pilihUnit: ReactNode }) {
+  const cs = peran === 'cs'
+  const sebutan = cs ? 'petugas' : 'satpam'
   const { profil, keluar } = useAuth()
   const navigate = useNavigate()
 
@@ -38,12 +49,12 @@ export default function KelolaSatpamPage() {
 
   const muat = useCallback(async () => {
     try {
-      setDaftar(await ambilDaftarSatpam())
+      setDaftar(await ambilDaftarSatpam(peran))
       setError(null)
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [])
+  }, [peran])
 
   useEffect(() => {
     muat()
@@ -64,7 +75,7 @@ export default function KelolaSatpamPage() {
   const aktif = (daftar ?? []).filter((s) => s.aktif)
   const nilai = (n: number) => (daftar ? String(n) : <Tulang gelap className="mt-0.5 h-6 w-10" />)
   const angka = [
-    { label: 'Satpam aktif', nilai: nilai(aktif.length), warna: 'text-white' },
+    { label: cs ? 'Petugas aktif' : 'Satpam aktif', nilai: nilai(aktif.length), warna: 'text-white' },
     { label: 'Nonaktif', nilai: nilai((daftar ?? []).length - aktif.length), warna: 'text-white/70' },
   ]
 
@@ -72,20 +83,23 @@ export default function KelolaSatpamPage() {
 
   return (
     <AdminLayout aktif="satpam" namaAdmin={profil?.nama ?? 'Admin'} instansi={NAMA_INSTANSI} onKeluar={keluarAkun}>
+      {pilihUnit}
       {/* Panel biru: judul, aksi utama, ringkasan */}
       <section className="relative isolate overflow-hidden rounded-[28px] bg-dinas text-white">
         <div className="absolute -top-28 -left-24 -z-10 size-80 rounded-full bg-kuningan/25 blur-3xl" aria-hidden="true" />
         <div className="absolute -right-24 -bottom-32 -z-10 size-80 rounded-full bg-[#3b5a99]/45 blur-3xl" aria-hidden="true" />
         <div className="flex flex-col gap-4 px-5 pt-6 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:px-8 sm:pt-7">
           <div>
-            <h1 className="text-[26px] leading-tight sm:text-[30px] font-semibold tracking-[-0.03em]">Satpam</h1>
-            <p className="mt-1 text-[14px] text-white/60">Akun login dan password satpam. Shift dipilih satpam sendiri saat absen datang.</p>
+            <h1 className="text-[26px] leading-tight sm:text-[30px] font-semibold tracking-[-0.03em]">{NAMA_PERAN[peran]}</h1>
+            <p className="mt-1 text-[14px] text-white/60">{cs
+                ? 'Akun login dan password petugas. Jam kerja dan area diatur di menu Pengaturan.'
+                : 'Akun login dan password satpam. Shift dipilih satpam sendiri saat absen datang.'}</p>
           </div>
           <button
             onClick={() => setTambah(true)}
             className="flex h-11 items-center justify-center gap-2 self-stretch rounded-2xl bg-white px-5 hover:bg-kertas active:scale-[0.98] sm:self-auto text-[15px] font-semibold text-dinas"
           >
-            <UserPlus size={18} weight="bold" /> Tambah satpam
+            <UserPlus size={18} weight="bold" /> Tambah {sebutan}
           </button>
         </div>
         <div
@@ -117,9 +131,9 @@ export default function KelolaSatpamPage() {
       )}
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Daftar satpam</h2>
+        <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Daftar {sebutan}</h2>
         <label className="relative block w-full sm:w-[320px]">
-          <span className="sr-only">Cari satpam</span>
+          <span className="sr-only">Cari {sebutan}</span>
           <MagnifyingGlass size={17} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-redup" aria-hidden="true" />
           <input
             value={cari}
@@ -134,7 +148,7 @@ export default function KelolaSatpamPage() {
         <table className="w-full min-w-[640px] text-left text-[14px]">
           <thead className="text-[13px] text-redup">
             <tr>
-              <th className="px-6 pt-4 pb-3 font-medium">Satpam</th>
+              <th className="px-6 pt-4 pb-3 font-medium">Nama</th>
               <th className="px-4 pt-4 pb-3 font-medium">No. REG/KTA</th>
               <th className="px-4 pt-4 pb-3 font-medium">No. HP</th>
               <th className="px-4 pt-4 pb-3 font-medium">Status</th>
@@ -167,7 +181,7 @@ export default function KelolaSatpamPage() {
             {daftar && tampil.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-6 py-6 text-redup">
-                  {kata ? `Tidak ada satpam yang cocok dengan "${cari}".` : 'Belum ada akun satpam.'}
+                  {kata ? `Tidak ada ${sebutan} yang cocok dengan "${cari}".` : `Belum ada akun ${sebutan}.`}
                 </td>
               </tr>
             )}
@@ -211,9 +225,10 @@ export default function KelolaSatpamPage() {
 
       {tambah && (
         <DialogTambahSatpam
+          sebutan={sebutan}
           onTutup={() => setTambah(false)}
           onSimpan={async (p) => {
-            await buatSatpam(p)
+            await buatSatpam(peran, p)
             setTambah(false)
             setInfo(`Akun ${p.nama} sudah dibuat. Login dengan username ${usernameLogin(p.username)} dan password ${p.password}.`)
             await muat()

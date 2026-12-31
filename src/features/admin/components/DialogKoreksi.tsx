@@ -3,7 +3,7 @@ import { X } from '@phosphor-icons/react'
 import { ambilDaftarShift } from '../../../lib/satpam'
 import type { NilaiKoreksi } from '../../../lib/koreksi'
 import { dariInputWaktu, formatJamShift, keInputWaktu } from '../../../lib/waktu'
-import type { Shift } from '../../../types/database'
+import type { Peran, Shift } from '../../../types/database'
 
 /**
  * F-18: koreksi shift dan jam datang/pulang oleh admin. Alasan wajib.
@@ -13,6 +13,8 @@ export function DialogKoreksi(props: {
   nama: string
   keterangan: string // 'Shift 1, 5 Des 2026'
   shift: { id: number; nama: string }
+  /** Hanya shift milik peran ini yang bisa dipilih */
+  peran?: Peran
   jamDatang: string | null // ISO
   jamPulang: string | null
   alasanLama?: string | null
@@ -32,8 +34,8 @@ export function DialogKoreksi(props: {
     const d = ref.current
     if (d && !d.open) d.showModal()
     // gagal dimuat: shift tidak bisa diganti, koreksi jam tetap bisa
-    ambilDaftarShift().then(setShifts, () => {})
-  }, [])
+    ambilDaftarShift(props.peran).then(setShifts, () => {})
+  }, [props.peran])
 
   async function simpan(e: FormEvent) {
     e.preventDefault()
@@ -113,7 +115,7 @@ export function DialogKoreksi(props: {
             onChange={(e) => setAlasan(e.target.value)}
             rows={3}
             required
-            placeholder={props.alasanLama ? `Koreksi sebelumnya: ${props.alasanLama}` : 'Contoh: lupa absen pulang, sudah dikonfirmasi komandan regu'}
+            placeholder={props.alasanLama ? `Koreksi sebelumnya: ${props.alasanLama}` : 'Contoh: lupa absen pulang, sudah dikonfirmasi atasan'}
             className="mt-1.5 w-full resize-none rounded-xl border-0 bg-kertas px-4 py-3 text-[15px] placeholder:text-redup/60"
           />
         </label>

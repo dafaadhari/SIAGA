@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChartBar, Medal } from '@phosphor-icons/react'
 import { useAuth } from '../auth/AuthProvider'
 import { AdminLayout } from './components/AdminLayout'
+import { PilihUnit } from './components/PilihUnit'
 import { DialogPenilaian } from './components/DialogPenilaian'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { KerangkaPanel, KerangkaTabel } from '../../components/ui/Kerangka'
@@ -16,13 +17,16 @@ import {
   formatPersen,
   NAMA_JENIS,
   periodeDari,
+  rataRata,
   simpanPenilaian,
   totalRekap,
   type JenisPeriode,
 } from '../../lib/performa'
+import { ambilLaporanPekerjaan, selesaiPerPetugas } from '../../lib/area'
+import { NAMA_PERAN, useUnit } from '../../lib/peran'
 import { NAMA_INSTANSI } from '../../lib/instansi'
 import { tanggalWib } from '../../lib/waktu'
-import type { LaporanRow, Penilaian } from '../../types/database'
+import type { LaporanRow, Penilaian, Peran } from '../../types/database'
 
 const inisial = (nama: string) =>
   nama
@@ -39,10 +43,18 @@ interface Baris {
 }
 
 /**
- * Performa semua satpam per minggu / bulan / tahun, dan kualifikasi lanjut kontrak
- * (admin memilih Layak / Tidak layak per satpam per periode).
+ * Performa semua petugas satu unit per minggu / bulan / tahun, dan kualifikasi lanjut kontrak
+ * (admin memilih Layak / Tidak layak per petugas per periode).
  */
 export default function PerformaPage() {
+  const [unit, setUnit] = useUnit()
+  // key: saringan & pilihan kembali ke awal saat unit diganti
+  return <Isi key={unit} peran={unit} pilihUnit={<PilihUnit unit={unit} onUnit={setUnit} />} />
+}
+
+function Isi({ peran, pilihUnit }: { peran: Peran; pilihUnit: ReactNode }) {
+  const cs = peran === 'cs'
+  const sebutan = cs ? 'petugas' : 'satpam'
   const { profil, keluar } = useAuth()
   const navigate = useNavigate()
 
@@ -51,6 +63,8 @@ export default function PerformaPage() {
   const periode = periodeDari(jenis, acuan)
 
   const [rows, setRows] = useState<LaporanRow[] | null>(null)
+  /** Pekerjaan area selesai per petugas (Cleaning Service) */
+  const [selesai, setSelesai] = useState<Map<string, number>>(new Map())
   const [satpam, setSatpam] = useState<RingkasSatpam[]>([])
   const [penilaian, setPenilaian] = useState<Penilaian[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -64,10 +78,10 @@ export default function PerformaPage() {
   }
 
   useEffect(() => {
-    ambilDaftarSatpam()
+    ambilDaftarSatpam(peran)
       .then(setSatpam)
       .catch((e: Error) => setError(e.message))
-  }, [])
+  }, [peran])
 
   const muatNilai = useCallback(() => {
     setErrorNilai(null)
@@ -84,14 +98,19 @@ export default function PerformaPage() {
     setRows(null)
     setError(null)
     setInfo(null)
-    ambilLaporan({ dari: periode.dari, sampai: periode.sampai })
-      .then((r) => !batal && setRows(r))
+    const rentang = { dari: periode.dari, sampai: periode.sampai }
+    Promise.all([ambilLaporan({ ...rentang, peran }), cs ? ambilLaporanPekerjaan(rentang) : []])
+      .then(([r, k]) => {
+        if (batal) return
+        setRows(r)
+        setSelesai(selesaiPerPetugas(k))
+      })
       .catch((e: Error) => !batal && setError(e.message))
     muatNilai()
     return () => {
       batal = true
     }
-  }, [periode.dari, periode.sampai, muatNilai])
+  }, [periode.dari, periode.sampai, peran, cs, muatNilai])
 
   // Satpam aktif selalu tampil (walau belum ada absensi); yang nonaktif hanya bila punya absensi di periode ini
   const daftar: Baris[] = useMemo(() => {
@@ -119,7 +138,9 @@ export default function PerformaPage() {
     { label: 'Tepat waktu', nilai: t.hadir ? formatPersen(persen(t.tepat_waktu, t.hadir)) : '-', warna: 'text-white' },
     { label: 'Terlambat', nilai: `${t.terlambat_kali} kali`, warna: t.terlambat_kali ? 'text-[#f2c06b]' : 'text-white' },
     { label: 'Tidak absen pulang', nilai: `${t.tidak_absen_pulang} kali`, warna: t.tidak_absen_pulang ? 'text-[#ff9aa1]' : 'text-white' },
-    { label: 'Foto kegiatan', nilai: t.hadir ? formatPersen(persen(t.kegiatan, t.hadir)) : '-', warna: 'text-white' },
+    cs
+      ? { label: 'Area dibersihkan', nilai: `${daftar.reduce((n, b) => n + (selesai.get(b.satpam.id) ?? 0), 0)} kali`, warna: 'text-white' }
+      : { label: 'Foto kegiatan', nilai: t.hadir ? formatPersen(persen(t.kegiatan, t.hadir)) : '-', warna: 'text-white' },
     { label: 'Sudah dinilai', nilai: `${dinilai} dari ${daftar.length}`, warna: 'text-white' },
   ]
 
@@ -127,6 +148,7 @@ export default function PerformaPage() {
 
   return (
     <AdminLayout aktif="performa" namaAdmin={profil?.nama ?? 'Admin'} instansi={NAMA_INSTANSI} onKeluar={keluarAkun}>
+      {pilihUnit}
       {!siap && !error ? (
         <KerangkaPanel sel={6} />
       ) : (
@@ -134,7 +156,7 @@ export default function PerformaPage() {
           <div className="absolute -top-28 -left-24 -z-10 size-80 rounded-full bg-kuningan/25 blur-3xl" aria-hidden="true" />
           <div className="absolute -right-24 -bottom-32 -z-10 size-80 rounded-full bg-[#3b5a99]/45 blur-3xl" aria-hidden="true" />
           <div className="px-5 pt-6 sm:px-8 sm:pt-7">
-            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.03em] sm:text-[30px]">Performa satpam</h1>
+            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.03em] sm:text-[30px]">Performa {cs ? NAMA_PERAN.cs : 'satpam'}</h1>
             <div className="mt-6">
               <PilihPeriode jenis={jenis} acuan={acuan} onJenis={setJenis} onAcuan={setAcuan} />
             </div>
@@ -171,7 +193,7 @@ export default function PerformaPage() {
 
       <div className="mt-8 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
         <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">
-          Per satpam <span className="angka text-[14px] font-normal text-redup">{periode.label}</span>
+          Per {sebutan} <span className="angka text-[14px] font-normal text-redup">{periode.label}</span>
         </h2>
         <p className="text-[13px] text-redup">
           {siap && dinilai > 0 ? `${layak} layak, ${tidakLayak} tidak layak. ` : ''}Penilaian dipakai untuk keputusan lanjut kontrak.
@@ -182,13 +204,13 @@ export default function PerformaPage() {
         {!siap && !error ? (
           <KerangkaTabel baris={8} kolom={5} />
         ) : daftar.length === 0 ? (
-          <Kosong ikon={ChartBar} judul="Belum ada satpam" keterangan="Tambahkan akun satpam di menu Satpam." />
+          <Kosong ikon={ChartBar} judul={`Belum ada ${sebutan}`} keterangan={`Tambahkan akun ${sebutan} di menu Petugas.`} />
         ) : (
           <div className="relative overflow-x-auto rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
             <table className="w-full min-w-[1000px] text-left text-[14px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
               <thead className="text-[13px] text-redup">
                 <tr>
-                  {['Satpam', 'Hari dinas', 'Kehadiran', 'Tepat waktu', 'Terlambat', 'Pulang cepat', 'Tidak absen pulang', 'Foto kegiatan', 'Kualifikasi', ''].map(
+                  {['Nama', cs ? 'Hari kerja' : 'Hari dinas', 'Kehadiran', 'Tepat waktu', 'Terlambat', 'Pulang cepat', 'Tidak absen pulang', cs ? 'Area dibersihkan' : 'Foto kegiatan', 'Kualifikasi', ''].map(
                     (h, i) => (
                       <th key={i} className={`px-3 pt-4 pb-3 font-medium first:pl-6 last:pr-6 ${i > 0 && i < 8 ? 'text-right' : ''}`}>
                         {h || <span className="sr-only">Aksi</span>}
@@ -222,7 +244,18 @@ export default function PerformaPage() {
                       </td>
                       <td className="px-3 py-3 text-right">{r?.pulang_cepat ?? 0}</td>
                       <td className={`px-3 py-3 text-right ${r?.tidak_absen_pulang ? 'font-semibold text-bahaya' : ''}`}>{r?.tidak_absen_pulang ?? 0}</td>
-                      <td className="px-3 py-3 text-right">{r?.hadir ? `${r.kegiatan} dari ${r.hadir}` : '-'}</td>
+                      <td className="px-3 py-3 text-right">
+                        {!r?.hadir ? (
+                          '-'
+                        ) : cs ? (
+                          <>
+                            {selesai.get(b.satpam.id) ?? 0} kali
+                            <span className="text-[12.5px] text-redup"> ({rataRata(selesai.get(b.satpam.id) ?? 0, r.hadir)} per hari)</span>
+                          </>
+                        ) : (
+                          `${r.kegiatan} dari ${r.hadir}`
+                        )}
+                      </td>
                       <td className="px-3 py-3">
                         {b.nilai ? (
                           <span title={b.nilai.catatan ?? undefined}>
@@ -255,6 +288,7 @@ export default function PerformaPage() {
           nama={dinilaiBaris.satpam.nama}
           periode={`${NAMA_JENIS[jenis]}, ${periode.label}`}
           rekap={dinilaiBaris.rekap}
+          areaSelesai={cs ? (selesai.get(dinilaiBaris.satpam.id) ?? 0) : undefined}
           lama={dinilaiBaris.nilai}
           onTutup={() => setDinilaiId(null)}
           onSimpan={async (hasil, catatan) => {

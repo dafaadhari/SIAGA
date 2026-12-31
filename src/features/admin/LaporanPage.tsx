@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check } from '@phosphor-icons/react'
 import { useAuth } from '../auth/AuthProvider'
 import { AdminLayout } from './components/AdminLayout'
 import { PanelLaporan } from './components/PanelLaporan'
 import { PopoverRentang, PopoverSatpam, kartuPopover, useTutupPopover } from './components/PopoverFilter'
+import { PilihUnit } from './components/PilihUnit'
+import { PratinjauCs } from './components/PratinjauCs'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Tulang } from '../../components/ui/Kerangka'
 import { ambilLaporan } from '../../lib/laporan'
@@ -13,9 +15,11 @@ import { formatRentang, jumlahHari, periodePreset, type PresetPeriode } from '..
 import { rekapPerSatpam, statusRingkas } from '../../lib/status'
 import { ambilDaftarSatpam, type RingkasSatpam } from '../../lib/satpam'
 import { urlFotoBanyak } from '../../lib/absen'
+import { ambilLaporanPekerjaan } from '../../lib/area'
+import { useUnit } from '../../lib/peran'
 import { NAMA_INSTANSI } from '../../lib/instansi'
-import { formatJam, formatTanggal } from '../../lib/waktu'
-import type { LaporanRow } from '../../types/database'
+import { formatDurasi, formatJam, formatTanggal } from '../../lib/waktu'
+import type { LaporanPekerjaan, LaporanRow, Peran } from '../../types/database'
 
 type Popover = 'rentang' | 'satpam' | 'foto' | null
 
@@ -29,6 +33,13 @@ const PILIHAN_FOTO: { id: ModeFoto; label: string; ket: string }[] = [
 
 /** F-14: laporan absensi per periode, pratinjau, unduh Excel */
 export default function LaporanPage() {
+  const [unit, setUnit] = useUnit()
+  // key: saringan & pilihan kembali ke awal saat unit diganti
+  return <Isi key={unit} peran={unit} pilihUnit={<PilihUnit unit={unit} onUnit={setUnit} />} />
+}
+
+function Isi({ peran, pilihUnit }: { peran: Peran; pilihUnit: ReactNode }) {
+  const cs = peran === 'cs'
   const { profil, keluar } = useAuth()
   const navigate = useNavigate()
 
@@ -40,6 +51,7 @@ export default function LaporanPage() {
   const [pop, setPop] = useState<Popover>(null)
 
   const [rows, setRows] = useState<LaporanRow[] | null>(null)
+  const [pekerjaan, setPekerjaan] = useState<LaporanPekerjaan[]>([])
   const [memuat, setMemuat] = useState(true)
   const [errorMuat, setErrorMuat] = useState<string | null>(null)
   const [urlFoto, setUrlFoto] = useState<Record<string, string>>({})
@@ -52,30 +64,35 @@ export default function LaporanPage() {
   const modeFoto: ModeFoto = modeManual ?? (jumlahHari(dari, sampai) <= 7 ? 'gambar' : 'tautan')
 
   useEffect(() => {
-    ambilDaftarSatpam().then(setDaftarSatpam).catch(() => setDaftarSatpam([]))
-  }, [])
+    ambilDaftarSatpam(peran).then(setDaftarSatpam).catch(() => setDaftarSatpam([]))
+  }, [peran])
 
   useEffect(() => {
     let batal = false
     setMemuat(true)
     setErrorMuat(null)
-    ambilLaporan({ dari, sampai, userId })
-      .then((r) => !batal && setRows(r))
+    Promise.all([ambilLaporan({ dari, sampai, userId, peran }), cs ? ambilLaporanPekerjaan({ dari, sampai, userId }) : []])
+      .then(([r, k]) => {
+        if (batal) return
+        setRows(r)
+        setPekerjaan(k)
+      })
       .catch((e: Error) => !batal && setErrorMuat(e.message))
       .finally(() => !batal && setMemuat(false))
     return () => {
       batal = true
     }
-  }, [dari, sampai, userId])
+  }, [dari, sampai, userId, peran, cs])
 
   // Foto kecil untuk baris pratinjau saja
   useEffect(() => {
+    if (cs) return // PratinjauCs memuat fotonya sendiri
     const paths = (rows ?? [])
       .slice(0, JUMLAH_PRATINJAU)
       .flatMap((r) => [r.foto_datang, r.foto_kegiatan])
       .filter((p): p is string => !!p)
     if (paths.length) urlFotoBanyak(paths).then((u) => setUrlFoto((lama) => ({ ...lama, ...u })))
-  }, [rows])
+  }, [rows, cs])
 
   const tutupPop = useCallback(() => setPop(null), [])
   useTutupPopover(pop != null, tutupPop)
@@ -99,14 +116,16 @@ export default function LaporanPage() {
     setProgres({ selesai: 0, total: 0 })
     try {
       const blob = await buatLaporanExcel({
+        peran,
         rows,
+        pekerjaan,
         dari,
         sampai,
         namaInstansi: NAMA_INSTANSI,
         modeFoto,
         onProgress: (selesai, total) => setProgres({ selesai, total }),
       })
-      unduhBlob(blob, namaFileLaporan(dari, sampai))
+      unduhBlob(blob, namaFileLaporan(dari, sampai, peran))
     } catch (e) {
       setErrorUnduh(`File Excel gagal dibuat: ${(e as Error).message}`)
     } finally {
@@ -124,18 +143,22 @@ export default function LaporanPage() {
   const siap = rows && !memuat
   const nilai = (v: string) => (siap ? v : <Tulang gelap className="mt-0.5 h-6 w-14" />)
 
+  const lama = pekerjaan.flatMap((k) => (k.lama_menit != null ? [k.lama_menit] : []))
+  const semuaPetugas = cs ? 'Semua petugas' : 'Semua satpam'
+
   const satpamDipilih = daftarSatpam.find((s) => s.id === userId)
   const pratinjau = (rows ?? []).slice(0, JUMLAH_PRATINJAU)
 
   return (
     <AdminLayout aktif="laporan" namaAdmin={profil?.nama ?? 'Admin'} instansi={NAMA_INSTANSI} onKeluar={keluarAkun}>
+      {pilihUnit}
       <div>
         <PanelLaporan
           preset={preset}
           onPreset={pilihPreset}
           rentang={formatRentang(dari, sampai)}
           onRentang={() => buka('rentang')}
-          satpam={satpamDipilih?.nama ?? 'Semua satpam'}
+          satpam={satpamDipilih?.nama ?? semuaPetugas}
           onSatpam={() => buka('satpam')}
           modeFoto={modeFoto}
           onModeFoto={() => buka('foto')}
@@ -157,6 +180,7 @@ export default function LaporanPage() {
             ),
             satpam: pop === 'satpam' && (
               <PopoverSatpam
+                labelSemua={semuaPetugas}
                 daftar={daftarSatpam}
                 dipilih={userId}
                 onPilih={(id) => {
@@ -191,12 +215,21 @@ export default function LaporanPage() {
               </div>
             ),
           }}
-          angka={[
-            { label: 'Hari dinas tercatat', nilai: nilai(String(hariDinas)) },
-            { label: 'Kehadiran', nilai: nilai(persenHadir) },
-            { label: 'Terlambat', nilai: nilai(`${jumlah('terlambat_kali')} kali`), nada: 'awas' },
-            { label: 'Tidak hadir', nilai: nilai(String(jumlah('tidak_hadir'))), nada: 'bahaya' },
-          ]}
+          angka={
+            cs
+              ? [
+                  { label: 'Hari kerja tercatat', nilai: nilai(String(hariDinas)) },
+                  { label: 'Terlambat', nilai: nilai(`${jumlah('terlambat_kali')} kali`), nada: 'awas' },
+                  { label: 'Pekerjaan selesai', nilai: nilai(String(lama.length)) },
+                  { label: 'Rata-rata per area', nilai: nilai(lama.length ? formatDurasi((lama.reduce((a, b) => a + b, 0) / lama.length) * 60_000) : '-') },
+                ]
+              : [
+                  { label: 'Hari dinas tercatat', nilai: nilai(String(hariDinas)) },
+                  { label: 'Kehadiran', nilai: nilai(persenHadir) },
+                  { label: 'Terlambat', nilai: nilai(`${jumlah('terlambat_kali')} kali`), nada: 'awas' },
+                  { label: 'Tidak hadir', nilai: nilai(String(jumlah('tidak_hadir'))), nada: 'bahaya' },
+                ]
+          }
         />
       </div>
 
@@ -206,85 +239,91 @@ export default function LaporanPage() {
         </p>
       )}
 
-      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Pratinjau</h2>
-        {siap && rows.length > 0 && (
-          <p className="angka text-[13px] text-redup">
-            {rows.length} baris dari {rekap.length} satpam
-            {rows.length > JUMLAH_PRATINJAU ? `, ditampilkan ${JUMLAH_PRATINJAU} pertama` : ''}
-          </p>
-        )}
-      </div>
+      {cs ? (
+        <PratinjauCs rows={siap ? rows : null} pekerjaan={pekerjaan} />
+      ) : (
+        <>
+        <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-dinas">Pratinjau</h2>
+          {siap && rows.length > 0 && (
+            <p className="angka text-[13px] text-redup">
+              {rows.length} baris dari {rekap.length} satpam
+              {rows.length > JUMLAH_PRATINJAU ? `, ditampilkan ${JUMLAH_PRATINJAU} pertama` : ''}
+            </p>
+          )}
+        </div>
 
-      {/* Kolom seperti Excel: di layar sempit tabel digeser ke samping di dalam kartu */}
-      <div className="relative mt-3 overflow-x-auto rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
-        <table className="w-full min-w-[980px] text-left text-[14px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
-          <thead className="text-[13px] text-redup">
-            <tr>
-              {['No', 'Nama', 'Tanggal', 'Shift', 'Datang', 'Pulang', 'Foto', 'Kegiatan', 'Status', 'Keterangan'].map((h) => (
-                <th key={h} className="px-5 pt-4 pb-3 font-medium">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="angka [&>tr]:border-t [&>tr]:border-garis">
-            {!siap &&
-              Array.from({ length: 8 }, (_, i) => (
-                <tr key={i} aria-hidden="true">
-                  {['w-5', 'w-28', 'w-20', 'w-12', 'w-10', 'w-10', 'w-8 rounded-full', 'w-8 rounded-lg', 'w-24', 'w-20'].map((w, k) => (
-                    <td key={k} className="px-5 py-3">
-                      <Tulang className={`h-4 ${w}`} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            {siap && rows.length === 0 && (
+        {/* Kolom seperti Excel: di layar sempit tabel digeser ke samping di dalam kartu */}
+        <div className="relative mt-3 overflow-x-auto rounded-[20px] bg-white shadow-halus ring-1 ring-garis">
+          <table className="w-full min-w-[980px] text-left text-[14px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
+            <thead className="text-[13px] text-redup">
               <tr>
-                <td colSpan={10} className="px-5 py-6 text-redup">
-                  Tidak ada absensi pada periode ini.
-                </td>
+                {['No', 'Nama', 'Tanggal', 'Shift', 'Datang', 'Pulang', 'Foto', 'Kegiatan', 'Status', 'Keterangan'].map((h) => (
+                  <th key={h} className="px-5 pt-4 pb-3 font-medium">
+                    {h}
+                  </th>
+                ))}
               </tr>
-            )}
-            {siap &&
-              pratinjau.map((r, i) => {
-                const s = statusRingkas(r)
-                const foto = r.foto_datang ? urlFoto[r.foto_datang] : null
-                const fotoKegiatan = r.foto_kegiatan ? urlFoto[r.foto_kegiatan] : null
-                const ket = [r.catatan, r.dikoreksi ? 'Dikoreksi admin' : null].filter(Boolean).join('; ')
-                return (
-                  <tr key={r.id}>
-                    <td className="px-5 py-2.5 text-redup">{i + 1}</td>
-                    <td className="px-5 py-2.5 font-medium">{r.nama}</td>
-                    <td className="px-5 py-2.5">{formatTanggal(r.tanggal_dinas)}</td>
-                    <td className="px-5 py-2.5 whitespace-nowrap">Shift {r.nama_shift}</td>
-                    <td className="px-5 py-2.5">{formatJam(r.jam_datang)}</td>
-                    <td className="px-5 py-2.5">{formatJam(r.jam_pulang)}</td>
-                    <td className="px-5 py-2.5">
-                      {foto ? <img src={foto} alt="" className="size-8 rounded-full bg-kertas object-cover" /> : <span className="text-redup">-</span>}
-                    </td>
-                    <td className="px-5 py-2.5">
-                      {fotoKegiatan ? (
-                        <img src={fotoKegiatan} alt="" title={r.catatan_kegiatan ?? undefined} className="size-8 rounded-lg bg-kertas object-cover" />
-                      ) : (
-                        <span className="text-redup">-</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-2">
-                      <StatusBadge nada={s.nada}>{s.teks}</StatusBadge>
-                      {r.jam_datang && (
-                        <span className="mt-1 block pl-1 text-[12.5px] text-redup">
-                          {formatJam(r.jam_datang)} – {r.jam_pulang ? formatJam(r.jam_pulang) : 'belum pulang'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-2.5 text-redup">{ket}</td>
+            </thead>
+            <tbody className="angka [&>tr]:border-t [&>tr]:border-garis">
+              {!siap &&
+                Array.from({ length: 8 }, (_, i) => (
+                  <tr key={i} aria-hidden="true">
+                    {['w-5', 'w-28', 'w-20', 'w-12', 'w-10', 'w-10', 'w-8 rounded-full', 'w-8 rounded-lg', 'w-24', 'w-20'].map((w, k) => (
+                      <td key={k} className="px-5 py-3">
+                        <Tulang className={`h-4 ${w}`} />
+                      </td>
+                    ))}
                   </tr>
-                )
-              })}
-          </tbody>
-        </table>
-      </div>
+                ))}
+              {siap && rows.length === 0 && (
+                <tr>
+                  <td colSpan={10} className="px-5 py-6 text-redup">
+                    Tidak ada absensi pada periode ini.
+                  </td>
+                </tr>
+              )}
+              {siap &&
+                pratinjau.map((r, i) => {
+                  const s = statusRingkas(r)
+                  const foto = r.foto_datang ? urlFoto[r.foto_datang] : null
+                  const fotoKegiatan = r.foto_kegiatan ? urlFoto[r.foto_kegiatan] : null
+                  const ket = [r.catatan, r.dikoreksi ? 'Dikoreksi admin' : null].filter(Boolean).join('; ')
+                  return (
+                    <tr key={r.id}>
+                      <td className="px-5 py-2.5 text-redup">{i + 1}</td>
+                      <td className="px-5 py-2.5 font-medium">{r.nama}</td>
+                      <td className="px-5 py-2.5">{formatTanggal(r.tanggal_dinas)}</td>
+                      <td className="px-5 py-2.5 whitespace-nowrap">Shift {r.nama_shift}</td>
+                      <td className="px-5 py-2.5">{formatJam(r.jam_datang)}</td>
+                      <td className="px-5 py-2.5">{formatJam(r.jam_pulang)}</td>
+                      <td className="px-5 py-2.5">
+                        {foto ? <img src={foto} alt="" className="size-8 rounded-full bg-kertas object-cover" /> : <span className="text-redup">-</span>}
+                      </td>
+                      <td className="px-5 py-2.5">
+                        {fotoKegiatan ? (
+                          <img src={fotoKegiatan} alt="" title={r.catatan_kegiatan ?? undefined} className="size-8 rounded-lg bg-kertas object-cover" />
+                        ) : (
+                          <span className="text-redup">-</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-2">
+                        <StatusBadge nada={s.nada}>{s.teks}</StatusBadge>
+                        {r.jam_datang && (
+                          <span className="mt-1 block pl-1 text-[12.5px] text-redup">
+                            {formatJam(r.jam_datang)} – {r.jam_pulang ? formatJam(r.jam_pulang) : 'belum pulang'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-2.5 text-redup">{ket}</td>
+                    </tr>
+                  )
+                })}
+            </tbody>
+          </table>
+        </div>
+        </>
+      )}
     </AdminLayout>
   )
 }

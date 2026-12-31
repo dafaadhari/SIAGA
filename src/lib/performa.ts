@@ -80,5 +80,8 @@ function pesanTabel(pesan: string) {
     : pesan
 }
 
+/** Rata-rata satu desimal, mis. '4,8' */
+export const rataRata = (jumlah: number, hari: number) => (hari ? (jumlah / hari).toLocaleString('id-ID', { maximumFractionDigits: 1 }) : '-')
+
 /** '94,4%' atau '-' bila tidak ada data */
 export const formatPersen = (n: number | null) => (n == null ? '-' : `${n.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`)

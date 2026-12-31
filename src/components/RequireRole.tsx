@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { Prohibit } from '@phosphor-icons/react'
 import { useAuth } from '../features/auth/AuthProvider'
 import { KerangkaAdmin, KerangkaSatpam } from './ui/Kerangka'
+import { rumahPeran } from '../lib/peran'
 import type { Role } from '../types/database'
 
 export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
@@ -28,6 +29,6 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
       </main>
     )
   }
-  if (profil.role !== role) return <Navigate to={profil.role === 'admin' ? '/admin' : '/satpam'} replace />
+  if (profil.role !== role) return <Navigate to={rumahPeran(profil.role)} replace />
   return <>{children}</>
 }

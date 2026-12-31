@@ -14,18 +14,28 @@ import { KartuKegiatan } from './components/KartuKegiatan'
 import { TinjauFoto } from './components/TinjauFoto'
 import { LayarKamera, type HasilJepret } from './components/LayarKamera'
 import { LayarBerhasil } from './components/LayarBerhasil'
+import { DaftarArea } from './components/DaftarArea'
+import { LayarArea } from './components/LayarArea'
+import { Dialog, kelasTombolSekunder, kelasTombolUtama } from '../../components/ui/Dialog'
+import { usePekerjaanArea } from './usePekerjaanArea'
+import { rumahPeran } from '../../lib/peran'
 import { ambilStatusSaya, kirimAbsen, kirimFotoKegiatan, urlFoto } from '../../lib/absen'
 import { hariDinas, keadaanBeranda, shiftTerdekat, type KeadaanBeranda } from '../../lib/jadwal'
 import { labelDatang, labelPulang } from '../../lib/status'
 import { formatDurasi, formatJam, formatJamDetik, formatTanggalPanjang, formatTanggalSingkat, sapaan, tanggalWib } from '../../lib/waktu'
 import { useJamServer } from '../../lib/useJamServer'
-import type { Absensi, JenisAbsen, JenisFoto, Shift, StatusSaya } from '../../types/database'
+import type { Absensi, AreaKerja, JenisAbsen, LangkahArea, Shift, StatusSaya } from '../../types/database'
 
 type Layar = 'beranda' | 'kamera' | 'tinjau' | 'berhasil'
 
-/** F-02 s.d. F-06: beranda satpam, kamera + GPS, tinjau foto, kirim, konfirmasi */
+/**
+ * F-02 s.d. F-06: beranda petugas, kamera + GPS, tinjau foto, kirim, konfirmasi.
+ * Satpam: pilih shift + satu foto kegiatan. Cleaning Service: satu shift + daftar area (foto sebelum & sesudah).
+ */
 export default function BerandaPage() {
-  const { keluar } = useAuth()
+  const { keluar, profil } = useAuth()
+  const cs = profil?.role === 'cs'
+  const rumah = rumahPeran(profil?.role ?? 'satpam')
   const navigate = useNavigate()
   const sekarang = useJamServer()
 
@@ -33,7 +43,7 @@ export default function BerandaPage() {
   const [errorMuat, setErrorMuat] = useState<string | null>(null)
 
   const [layar, setLayar] = useState<Layar>('beranda')
-  const [jenis, setJenis] = useState<JenisFoto>('datang')
+  const [jenis, setJenis] = useState<JenisAbsen | 'kegiatan'>('datang')
   // null = belum memilih sendiri, ikut shift terdekat menurut jam server
   const [shiftPilihan, setShiftPilihan] = useState<number | null>(null)
   // dikunci saat tombol absen ditekan, supaya tidak berganti selama satpam berfoto
@@ -83,6 +93,11 @@ export default function BerandaPage() {
     }
   }, [pathDatang, pathPulang, pathKegiatan])
 
+  // Cleaning Service: area kerja + pekerjaan pada absensi yang sedang tampil
+  const area = usePekerjaanArea(cs, keadaan?.absensi?.id ?? null)
+  const [layarArea, setLayarArea] = useState<{ area: AreaKerja; tampilan: LangkahArea | 'detail' } | null>(null)
+  const [ingatkanArea, setIngatkanArea] = useState(false)
+
   async function keluarAkun() {
     const ya = await konfirmasi.tanya({
       judul: 'Keluar dari SIAGA?',
@@ -95,7 +110,7 @@ export default function BerandaPage() {
     navigate('/login', { replace: true })
   }
 
-  function mulaiAbsen(j: JenisFoto) {
+  function mulaiAbsen(j: JenisAbsen | 'kegiatan') {
     setJenis(j)
     setShiftAbsen(shiftDipilih?.id)
     setFoto(null)
@@ -134,6 +149,29 @@ export default function BerandaPage() {
   const namaShift = (id: number) => semuaShift.find((s) => s.id === id)?.nama ?? '-'
   // Jam dari jadwal yang tersimpan di absensinya, bukan dari pengaturan shift yang mungkin sudah berubah
   const jamJadwal = (j: { mulai: Date | string; selesai: Date | string }) => `${formatJam(j.mulai)}–${formatJam(j.selesai)}`
+
+  // ---------- Layar foto & riwayat satu area (Cleaning Service) ----------
+
+  if (layarArea && status?.lokasi) {
+    return (
+      <LayarArea
+        key={`${layarArea.area.id}-${layarArea.tampilan}`}
+        area={layarArea.area}
+        tampilan={layarArea.tampilan}
+        nama={status.profil.nama}
+        lokasi={status.lokasi}
+        pekerjaan={area.pekerjaan.filter((k) => k.area_id === layarArea.area.id)}
+        urlFoto={area.urlFoto}
+        bisaBersihkanLagi={keadaan?.tahap === 'bertugas' && layarArea.area.aktif}
+        onBersihkanLagi={() => setLayarArea({ area: layarArea.area, tampilan: 'sebelum' })}
+        onKembali={() => setLayarArea(null)}
+        onTerkirim={async () => {
+          await area.muat()
+          setLayarArea(null)
+        }}
+      />
+    )
+  }
 
   // ---------- Layar kamera, tinjau, berhasil ----------
 
@@ -196,7 +234,7 @@ export default function BerandaPage() {
 
   const jamDetik = formatJamDetik(sekarang)
   const kartu = isiKartu(status, keadaan, shiftAktif.length > 0)
-  const tombol = isiTombol(status, keadaan, shiftDipilih, sekarang)
+  const tombol = isiTombol(status, keadaan, shiftDipilih, sekarang, cs)
   const a = keadaan?.absensi ?? null
   const jadwalDipilih = shiftDipilih ? hariDinas(shiftDipilih, sekarang) : null
   const pulangTelat = keadaan?.tahap === 'belum_datang' ? (status?.pulang_telat ?? null) : null
@@ -281,15 +319,24 @@ export default function BerandaPage() {
           ]}
         />
 
-        <KartuKegiatan
-          bisaAmbil={keadaan?.tahap === 'bertugas' && !a?.foto_kegiatan}
-          jam={a?.jam_kegiatan ? formatJam(a.jam_kegiatan) : null}
-          foto={pathKegiatan ? (fotoKecil[pathKegiatan] ?? null) : null}
-          catatan={a?.catatan_kegiatan ?? null}
-          onAmbil={() => mulaiAbsen('kegiatan')}
-        />
+        {cs ? (
+          <DaftarArea
+            data={area}
+            tahap={keadaan?.tahap ?? 'belum_datang'}
+            onFoto={(a, langkah) => setLayarArea({ area: a, tampilan: langkah })}
+            onLihat={(a) => setLayarArea({ area: a, tampilan: 'detail' })}
+          />
+        ) : (
+          <KartuKegiatan
+            bisaAmbil={keadaan?.tahap === 'bertugas' && !a?.foto_kegiatan}
+            jam={a?.jam_kegiatan ? formatJam(a.jam_kegiatan) : null}
+            foto={pathKegiatan ? (fotoKecil[pathKegiatan] ?? null) : null}
+            catatan={a?.catatan_kegiatan ?? null}
+            onAmbil={() => mulaiAbsen('kegiatan')}
+          />
+        )}
 
-        {keadaan?.tahap === 'selesai' && (
+        {keadaan?.tahap === 'selesai' && shiftAktif.length > 1 && (
           <button
             onClick={() => setMasukLagi(true)}
             className="h-11 w-full rounded-xl bg-white text-[15px] font-semibold text-dinas shadow-halus ring-1 ring-garis hover:bg-kertas active:scale-[0.98]"
@@ -298,11 +345,11 @@ export default function BerandaPage() {
           </button>
         )}
 
-        <nav className="-mx-1" aria-label="Menu satpam">
-          <Link to="/satpam/riwayat" className="flex min-h-11 items-center justify-between rounded-xl px-2 py-2 text-[15px] font-medium text-dinas hover:bg-white">
+        <nav className="-mx-1" aria-label="Menu petugas">
+          <Link to={`${rumah}/riwayat`} className="flex min-h-11 items-center justify-between rounded-xl px-2 py-2 text-[15px] font-medium text-dinas hover:bg-white">
             Riwayat absensi saya <CaretRight size={18} className="text-redup" />
           </Link>
-          <Link to="/satpam/performa" className="flex min-h-11 items-center justify-between rounded-xl px-2 py-2 text-[15px] font-medium text-dinas hover:bg-white">
+          <Link to={`${rumah}/performa`} className="flex min-h-11 items-center justify-between rounded-xl px-2 py-2 text-[15px] font-medium text-dinas hover:bg-white">
             Performa saya <CaretRight size={18} className="text-redup" />
           </Link>
         </nav>
@@ -313,8 +360,38 @@ export default function BerandaPage() {
           jenis={tombol.jenis}
           keterangan={tombol.keterangan}
           disabled={tombol.nonaktif}
-          onClick={() => mulaiAbsen(tombol.jenis)}
+          onClick={() => (tombol.jenis === 'pulang' && area.berjalan.length ? setIngatkanArea(true) : mulaiAbsen(tombol.jenis))}
         />
+      )}
+      {ingatkanArea && area.berjalan.length > 0 && (
+        <Dialog label="Masih ada area yang belum difoto sesudah" role="alertdialog" onTutup={() => setIngatkanArea(false)} lebar={400}>
+          <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-dinas">Masih ada area yang belum difoto sesudah</h2>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-redup">
+            {area.berjalan.map((a) => a.nama).join(', ')} akan tercatat belum selesai kalau Anda pulang sekarang.
+          </p>
+          <div className="mt-5 grid gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setIngatkanArea(false)
+                setLayarArea({ area: area.berjalan[0], tampilan: 'sesudah' })
+              }}
+              className={kelasTombolUtama}
+            >
+              Foto {area.berjalan[0].nama} dulu
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIngatkanArea(false)
+                mulaiAbsen('pulang')
+              }}
+              className={kelasTombolSekunder}
+            >
+              Tetap absen pulang
+            </button>
+          </div>
+        </Dialog>
       )}
       {konfirmasi.elemen}
     </div>
@@ -340,26 +417,29 @@ function isiTombol(
   k: KeadaanBeranda | null,
   shift: Shift | null,
   sekarang: Date,
+  cs: boolean,
 ): { jenis: JenisAbsen; keterangan: string; nonaktif: boolean } | null {
   if (!status || !shift || !status.lokasi || !k) return null
+  // Cleaning Service hanya punya satu shift, jadi cukup disebut jam kerja
+  const sebutan = cs ? 'Jam kerja' : `Shift ${shift.nama}`
 
   if (k.tahap === 'bertugas') {
-    return { jenis: 'pulang', keterangan: `Shift selesai pukul ${formatJam(k.absensi!.jadwal_selesai)}`, nonaktif: false }
+    return { jenis: 'pulang', keterangan: `${cs ? 'Jam kerja' : 'Shift'} selesai pukul ${formatJam(k.absensi!.jadwal_selesai)}`, nonaktif: false }
   }
   if (k.tahap === 'selesai') {
-    return { jenis: 'datang', keterangan: 'Sampai jumpa di shift berikutnya', nonaktif: true }
+    return { jenis: 'datang', keterangan: cs ? 'Sampai jumpa di hari kerja berikutnya' : 'Sampai jumpa di shift berikutnya', nonaktif: true }
   }
 
   // Absen datang dibuka 24 jam; yang ditampilkan hanya perkiraan, status resmi dihitung database
   const j = hariDinas(shift, sekarang)
   const t = status.absensi_terakhir
   if (t && t.shift_id === shift.id && t.tanggal_dinas === j.tanggal) {
-    return { jenis: 'datang', keterangan: `Shift ${shift.nama} ${formatTanggalSingkat(j.tanggal)} sudah tercatat`, nonaktif: true }
+    return { jenis: 'datang', keterangan: `${cs ? 'Absen' : sebutan} ${formatTanggalSingkat(j.tanggal)} sudah tercatat`, nonaktif: true }
   }
   const telat = sekarang.getTime() - j.mulai.getTime()
   if (telat > shift.toleransi_menit * 60_000) {
-    return { jenis: 'datang', keterangan: `Shift ${shift.nama}, terlambat ${formatDurasi(telat)}`, nonaktif: false }
+    return { jenis: 'datang', keterangan: cs ? `Terlambat ${formatDurasi(telat)}` : `${sebutan}, terlambat ${formatDurasi(telat)}`, nonaktif: false }
   }
   const besok = tanggalWib(j.mulai) > tanggalWib(sekarang) ? 'besok ' : ''
-  return { jenis: 'datang', keterangan: `Shift ${shift.nama} mulai ${besok}pukul ${formatJam(j.mulai)}`, nonaktif: false }
+  return { jenis: 'datang', keterangan: `${sebutan} mulai ${besok}pukul ${formatJam(j.mulai)}`, nonaktif: false }
 }

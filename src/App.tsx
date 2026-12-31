@@ -29,6 +29,11 @@ export default function App() {
           <Route path="/satpam/riwayat" element={<RequireRole role="satpam"><RiwayatPage /></RequireRole>} />
           <Route path="/satpam/performa" element={<RequireRole role="satpam"><PerformaSayaPage /></RequireRole>} />
 
+          {/* Cleaning Service: halaman HP yang sama, isinya menyesuaikan peran akun */}
+          <Route path="/cs" element={<RequireRole role="cs"><BerandaPage /></RequireRole>} />
+          <Route path="/cs/riwayat" element={<RequireRole role="cs"><RiwayatPage /></RequireRole>} />
+          <Route path="/cs/performa" element={<RequireRole role="cs"><PerformaSayaPage /></RequireRole>} />
+
           {/* Admin — tampilan laptop (tetap responsif) */}
           <Route path="/admin" element={<RequireRole role="admin"><DashboardPage /></RequireRole>} />
           <Route path="/admin/absensi" element={<RequireRole role="admin"><DataAbsensiPage /></RequireRole>} />

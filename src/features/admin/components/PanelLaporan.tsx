@@ -32,7 +32,7 @@ export function PanelLaporan(props: {
   onPreset: (p: PresetPeriode) => void
   rentang: string // '1 Des 2026 – 31 Des 2026'
   onRentang?: () => void
-  satpam: string // 'Semua satpam'
+  satpam: string // 'Semua satpam' / 'Semua petugas'
   onSatpam?: () => void
   modeFoto: ModeFoto
   onModeFoto?: () => void
@@ -41,7 +41,7 @@ export function PanelLaporan(props: {
   /** Teks tombol saat menyiapkan, mis. 'Menyiapkan foto 12/40…' */
   labelMengunduh?: string
   unduhNonaktif?: boolean
-  /** Isi popover di bawah tombol rentang / satpam / pilihan foto (null = tertutup) */
+  /** Isi popover di bawah tombol rentang / petugas / pilihan foto (null = tertutup) */
   popover?: { rentang?: ReactNode; satpam?: ReactNode; foto?: ReactNode }
   angka: AngkaPeriode[]
 }) {

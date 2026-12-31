@@ -42,7 +42,7 @@ export async function kirimAbsen(params: {
 }
 
 /** Upload ke folder milik user: <user_id>/<tanggal>-<jenis>-<acak>.jpg */
-async function unggahFoto(jenis: JenisFoto, foto: Blob): Promise<string> {
+export async function unggahFoto(jenis: JenisFoto, foto: Blob): Promise<string> {
   const { data: sesi } = await supabase.auth.getUser()
   const uid = sesi.user?.id
   if (!uid) throw new Error('Sesi login habis, silakan login ulang')

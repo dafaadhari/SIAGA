@@ -19,12 +19,14 @@ type Lokasi = NonNullable<StatusSaya['lokasi']>
  * Layar kamera sebelum jepret (latar biru dinas, sama dengan TinjauFoto).
  * Kamera & GPS dibuka bersamaan; tombol jepret aktif setelah akurasi cukup dan
  * (kecuali mode 'tandai') posisi di dalam radius. Validasi yang sah tetap di server.
- * Foto kegiatan: kamera belakang (bisa dibalik), cukup lokasi terbaca, tanpa syarat radius.
+ * Foto kegiatan & area: kamera belakang (bisa dibalik), cukup lokasi terbaca, tanpa syarat radius.
  */
 export function LayarKamera(props: {
   jenis: JenisFoto
   nama: string
   lokasi: Lokasi
+  /** Area yang difoto (Cleaning Service); fotoSebelum tampil kecil sebagai acuan posisi */
+  area?: { nama: string; fotoSebelum: string | null }
   onBatal: () => void
   onJepret: (hasil: HasilJepret) => void
 }) {
@@ -36,8 +38,9 @@ export function LayarKamera(props: {
   const [posisi, setPosisi] = useState<Posisi | null>(null)
   const [errorGps, setErrorGps] = useState<string | null>(null)
   const [memotret, setMemotret] = useState(false)
-  const kegiatan = props.jenis === 'kegiatan'
-  const [arah, setArah] = useState<ArahKamera>(kegiatan ? 'environment' : 'user')
+  const { area } = props
+  const absen = props.jenis === 'datang' || props.jenis === 'pulang'
+  const [arah, setArah] = useState<ArahKamera>(absen ? 'user' : 'environment')
 
   // Kamera. Dibuka lewat setTimeout supaya pasang-copot ganda StrictMode tidak membuka dua stream.
   useEffect(() => {
@@ -78,9 +81,9 @@ export function LayarKamera(props: {
   const jarak = posisi ? jarakMeter(posisi.lat, posisi.lng, lokasi.latitude, lokasi.longitude) : null
   const akurat = posisi != null && posisi.akurasi <= lokasi.akurasi_maks_meter
   const dalam = jarak != null && jarak <= lokasi.radius_meter
-  const bolehJepret = kegiatan
-    ? videoSiap && posisi != null && !memotret
-    : videoSiap && akurat && (dalam || lokasi.mode_luar_radius === 'tandai') && !memotret
+  const bolehJepret = absen
+    ? videoSiap && akurat && (dalam || lokasi.mode_luar_radius === 'tandai') && !memotret
+    : videoSiap && posisi != null && !memotret
 
   let judul: string
   let rincian: string
@@ -89,8 +92,8 @@ export function LayarKamera(props: {
     judul = errorGps ? 'Lokasi belum terbaca' : 'Mencari sinyal GPS…'
     rincian = errorGps ?? 'Pastikan GPS HP menyala'
     warnaJudul = errorGps ? 'text-[#ff9aa1]' : 'text-white'
-  } else if (kegiatan) {
-    judul = 'Lokasi tercatat'
+  } else if (!absen) {
+    judul = area?.nama ?? 'Lokasi tercatat'
     rincian = `${Math.round(jarak!)} m dari titik kantor, akurasi GPS ±${Math.round(posisi.akurasi)} m`
     warnaJudul = 'text-white'
   } else if (!akurat) {
@@ -117,8 +120,8 @@ export function LayarKamera(props: {
     try {
       const sekarang = waktuServerSekarang()
       const hasil = await ambilFotoBercap(video, {
-        nama: props.nama,
-        jenis: props.jenis === 'datang' ? 'DATANG' : props.jenis === 'pulang' ? 'PULANG' : 'KEGIATAN',
+        nama: area ? `${props.nama}, ${area.nama}` : props.nama,
+        jenis: props.jenis.toUpperCase() as Uppercase<JenisFoto>,
         tanggal: formatTanggalCap(sekarang),
         jam: formatJamDetik(sekarang),
         lat: posisi.lat,
@@ -141,7 +144,7 @@ export function LayarKamera(props: {
           <X size={18} weight="bold" /> Batal
         </button>
         <h1 className="text-[15px] font-semibold">{judulLayar(props.jenis)}</h1>
-        {kegiatan ? (
+        {!absen ? (
           <button
             onClick={() => setArah((a) => (a === 'user' ? 'environment' : 'user'))}
             className="flex min-h-11 w-[70px] items-center justify-end rounded-lg px-2 text-white/80 hover:bg-white/10 hover:text-white"
@@ -180,6 +183,17 @@ export function LayarKamera(props: {
             )}
           </div>
         )}
+        {area?.fotoSebelum && (
+          <figure className="absolute top-3 left-3 w-[92px] overflow-hidden rounded-xl ring-2 ring-white">
+            <img src={area.fotoSebelum} alt={`Foto ${area.nama} sebelum dibersihkan`} className="aspect-[3/4] w-full object-cover" />
+            <figcaption className="absolute inset-x-0 bottom-0 bg-[#0a1224]/65 py-1 text-center text-[12.5px] font-medium text-white">Sebelum</figcaption>
+          </figure>
+        )}
+        {area && videoSiap && (
+          <p className="absolute inset-x-4 bottom-4 mx-auto w-fit rounded-full bg-[#0a1224]/65 px-4 py-2 text-center text-[13px] font-medium text-white">
+            {props.jenis === 'sesudah' ? 'Ambil dari posisi yang sama' : 'Foto area sebelum dibersihkan'}
+          </p>
+        )}
         {videoSiap && errorKamera && (
           <p role="alert" className="absolute inset-x-3 top-3 rounded-xl bg-bahaya-muda px-4 py-2.5 text-[14px] font-medium text-bahaya">
             {errorKamera}
@@ -214,5 +228,5 @@ export function LayarKamera(props: {
 }
 
 export function judulLayar(jenis: JenisFoto): string {
-  return jenis === 'datang' ? 'Absen Datang' : jenis === 'pulang' ? 'Absen Pulang' : 'Foto Kegiatan'
+  return { datang: 'Absen Datang', pulang: 'Absen Pulang', kegiatan: 'Foto Kegiatan', sebelum: 'Foto sebelum', sesudah: 'Foto sesudah' }[jenis]
 }

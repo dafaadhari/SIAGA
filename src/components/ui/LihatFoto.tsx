@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ArrowSquareOut, CaretLeft, CaretRight, X } from '@phosphor-icons/react'
 
 export interface FotoDilihat {
-  /** 'Datang' / 'Pulang' */
+  /** 'Datang' / 'Pulang' / 'Kegiatan' / 'Sebelum' / 'Sesudah' */
   label: string
   jam: string | null
   src: string
 }
+
+const namaFoto = (label: string) => `${label === 'Datang' || label === 'Pulang' ? 'Absen' : 'Foto'} ${label.toLowerCase()}`
 
 /**
  * Penampil foto layar penuh (elemen <dialog> asli). Dipasang = terbuka.
@@ -45,7 +47,7 @@ export function LihatFoto(props: { judul: string; foto: FotoDilihat[]; awal?: nu
         if (e.key === 'ArrowLeft') geser(-1)
         if (e.key === 'ArrowRight') geser(1)
       }}
-      aria-label={`Foto absen ${f.label.toLowerCase()}, ${props.judul}`}
+      aria-label={`${namaFoto(f.label)}, ${props.judul}`}
       className="dialog-siaga m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-0 text-white backdrop:bg-[#0a1224]/90 backdrop:backdrop-blur-sm"
     >
       <div data-latar className="flex h-full flex-col">
@@ -53,7 +55,7 @@ export function LihatFoto(props: { judul: string; foto: FotoDilihat[]; awal?: nu
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-semibold">{props.judul}</p>
             <p className="angka text-[13px] text-white/60">
-              Absen {f.label.toLowerCase()}
+              {namaFoto(f.label)}
               {f.jam ? `, pukul ${f.jam}` : ''}
             </p>
           </div>
@@ -73,7 +75,7 @@ export function LihatFoto(props: { judul: string; foto: FotoDilihat[]; awal?: nu
         </header>
 
         <div data-latar className="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-4 sm:px-20">
-          <img key={f.src} src={f.src} alt={`Foto absen ${f.label.toLowerCase()} ${props.judul}`} className="max-h-full max-w-full rounded-2xl object-contain" />
+          <img key={f.src} src={f.src} alt={`${namaFoto(f.label)} ${props.judul}`} className="max-h-full max-w-full rounded-2xl object-contain" />
           {banyak && (
             <>
               <button

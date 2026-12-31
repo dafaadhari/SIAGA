@@ -14,6 +14,8 @@ export function DialogPenilaian(props: {
   nama: string
   periode: string // 'Bulanan, Desember 2026'
   rekap: RekapSatpam | null
+  /** Cleaning Service: jumlah pekerjaan area selesai, menggantikan angka foto kegiatan */
+  areaSelesai?: number
   lama: Penilaian | null
   onSimpan: (hasil: HasilPenilaian, catatan: string) => Promise<void>
   onTutup: () => void
@@ -25,12 +27,14 @@ export function DialogPenilaian(props: {
 
   const r = props.rekap
   const angka = [
-    { label: 'Hari dinas', nilai: r ? String(r.hari_dinas) : '0' },
+    { label: props.areaSelesai != null ? 'Hari kerja' : 'Hari dinas', nilai: r ? String(r.hari_dinas) : '0' },
     { label: 'Kehadiran', nilai: r?.hari_dinas ? formatPersen(r.persen_hadir) : '-' },
     { label: 'Tepat waktu', nilai: r?.hadir ? formatPersen(r.persen_tepat) : '-' },
     { label: 'Terlambat', nilai: r ? `${r.terlambat_kali} kali` : '-' },
     { label: 'Tidak absen pulang', nilai: r ? `${r.tidak_absen_pulang} kali` : '-' },
-    { label: 'Foto kegiatan', nilai: r ? `${r.kegiatan} dari ${r.hadir}` : '-' },
+    props.areaSelesai != null
+      ? { label: 'Area dibersihkan', nilai: `${props.areaSelesai} kali` }
+      : { label: 'Foto kegiatan', nilai: r ? `${r.kegiatan} dari ${r.hadir}` : '-' },
   ]
 
   async function simpan(e: FormEvent) {

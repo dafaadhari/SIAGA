@@ -13,6 +13,8 @@ import { RingkasanHariIni } from '../features/admin/components/RingkasanHariIni'
 import { TabelAbsensi } from '../features/admin/components/TabelAbsensi'
 import { PanelDetail } from '../features/admin/components/PanelDetail'
 import { gambarCap, siapkanFontCap } from '../lib/kamera'
+import { CsHpContoh } from './CsHpContoh'
+import { CsDashboardContoh, CsLaporanContoh } from './CsAdminContoh'
 import { barisHariIni, barisLaporan, foto } from './dataContoh'
 
 const kosong = () => {}
@@ -328,6 +330,9 @@ function LaporanContoh() {
 
 export default function PreviewApp() {
   const layar = new URLSearchParams(location.search).get('layar') ?? 'beranda'
+  if (layar === 'cs') return <CsHpContoh />
+  if (layar === 'cs-dashboard') return <CsDashboardContoh />
+  if (layar === 'cs-laporan') return <CsLaporanContoh />
   if (layar === 'kamera') return <KameraContoh />
   if (layar === 'berhasil') return <BerhasilContoh />
   if (layar === 'qrpos') return <QrPosContoh />

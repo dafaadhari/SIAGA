@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { AdminLayout } from './components/AdminLayout'
@@ -6,6 +6,9 @@ import { RingkasanHariIni } from './components/RingkasanHariIni'
 import { TabelAbsensi, type KelompokShift } from './components/TabelAbsensi'
 import { PanelDetail } from './components/PanelDetail'
 import { DialogKoreksi } from './components/DialogKoreksi'
+import { PilihUnit } from './components/PilihUnit'
+import { DashboardCs } from './DashboardCs'
+import { useUnit } from '../../lib/peran'
 import { KerangkaPanel, KerangkaTabel } from '../../components/ui/Kerangka'
 import { Lembar } from '../../components/ui/Lembar'
 import { useLayarLebar } from '../../components/ui/useLayarLebar'
@@ -13,7 +16,9 @@ import {
   ambilDataDashboard,
   hitungRingkasan,
   kelompokkanPerShift,
+  jamShift,
   pantauAbsensi,
+  ringkasanShift,
   shiftBerjalan,
   type DataDashboard,
 } from '../../lib/dashboard'
@@ -22,13 +27,18 @@ import { koreksiAbsensi } from '../../lib/koreksi'
 import { statusRingkas } from '../../lib/status'
 import { NAMA_INSTANSI } from '../../lib/instansi'
 import { useJamServer } from '../../lib/useJamServer'
-import { formatDurasi, formatJam, formatJamShift, formatTanggalPanjang, formatTanggalPendek, formatTanggalSingkat } from '../../lib/waktu'
-import type { LaporanRow, Shift } from '../../types/database'
+import { formatJam, formatTanggalPanjang, formatTanggalPendek, formatTanggalSingkat } from '../../lib/waktu'
+import type { LaporanRow } from '../../types/database'
 
-const jamShift = (s: Shift) => `${formatJamShift(s.jam_mulai)}–${formatJamShift(s.jam_selesai)}`
 
-/** F-11, F-12: ringkasan hari ini + absensi hari dinas yang sedang berjalan, langsung diperbarui */
+/** F-11, F-12: ringkasan hari ini, langsung diperbarui. Satpam: absensi per shift. Cleaning Service: pekerjaan per area. */
 export default function DashboardPage() {
+  const [unit, setUnit] = useUnit()
+  const pilihUnit = <PilihUnit unit={unit} onUnit={setUnit} />
+  return unit === 'cs' ? <DashboardCs pilihUnit={pilihUnit} /> : <DashboardSatpam pilihUnit={pilihUnit} />
+}
+
+function DashboardSatpam({ pilihUnit }: { pilihUnit: ReactNode }) {
   const { profil, keluar } = useAuth()
   const navigate = useNavigate()
   const sekarang = useJamServer()
@@ -44,7 +54,7 @@ export default function DashboardPage() {
 
   const muat = useCallback(async () => {
     try {
-      setData(await ambilDataDashboard())
+      setData(await ambilDataDashboard('satpam'))
       setErrorMuat(null)
     } catch (e) {
       setErrorMuat((e as Error).message)
@@ -104,26 +114,7 @@ export default function DashboardPage() {
     }),
   }))
 
-  let ringkasShift = { nama: '-', jam: '', progres: 0, sisa: 'Belum ada shift aktif', judul: 'Belum ada shift aktif' as string | undefined }
-  if (berjalan) {
-    const { shift, jadwal } = berjalan
-    const total = jadwal.selesai.getTime() - jadwal.mulai.getTime()
-    ringkasShift = berjalan.berjalan
-      ? {
-          nama: shift.nama,
-          jam: jamShift(shift),
-          progres: Math.min(1, Math.max(0, (sekarang.getTime() - jadwal.mulai.getTime()) / total)),
-          sisa: `Berakhir ${formatDurasi(jadwal.selesai.getTime() - sekarang.getTime())} lagi`,
-          judul: undefined,
-        }
-      : {
-          nama: shift.nama,
-          jam: jamShift(shift),
-          progres: 0,
-          sisa: `Mulai ${formatDurasi(jadwal.mulai.getTime() - sekarang.getTime())} lagi`,
-          judul: `Shift ${shift.nama} berikutnya`,
-        }
-  }
+  const ringkasShift = ringkasanShift(berjalan, sekarang)
 
   function isiDetail(r: LaporanRow, dalamPopup: boolean) {
     return (
@@ -163,6 +154,7 @@ export default function DashboardPage() {
 
   return (
     <AdminLayout aktif="ringkasan" namaAdmin={profil?.nama ?? 'Admin'} instansi={NAMA_INSTANSI} onKeluar={keluarAkun}>
+      {pilihUnit}
       {!data && !errorMuat ? (
         <KerangkaPanel sel={4} filter={false} />
       ) : (

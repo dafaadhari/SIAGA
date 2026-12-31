@@ -9,11 +9,14 @@ import { formatBulan, geserBulan, periodeBulan } from '../../lib/periode'
 import { statusRingkas } from '../../lib/status'
 import { formatJam, formatTanggalHari, tanggalWib } from '../../lib/waktu'
 import { Tulang } from '../../components/ui/Kerangka'
-import type { LaporanRow } from '../../types/database'
+import { ambilLaporanPekerjaan } from '../../lib/area'
+import { rumahPeran } from '../../lib/peran'
+import type { LaporanPekerjaan, LaporanRow } from '../../types/database'
 
-/** F-07: riwayat absensi milik satpam sendiri, per bulan (RLS membatasi ke data sendiri) */
+/** F-07: riwayat absensi milik petugas sendiri, per bulan (RLS membatasi ke data sendiri) */
 export default function RiwayatPage() {
-  const { session } = useAuth()
+  const { session, profil } = useAuth()
+  const cs = profil?.role === 'cs'
   const uid = session?.user.id ?? null
   const bulanIni = tanggalWib().slice(0, 7)
 
@@ -21,6 +24,7 @@ export default function RiwayatPage() {
   const [rows, setRows] = useState<LaporanRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [terbuka, setTerbuka] = useState<string | null>(null)
+  const [pekerjaan, setPekerjaan] = useState<LaporanPekerjaan[]>([])
   const [urlFoto, setUrlFoto] = useState<Record<string, string>>({})
 
   const { dari, sampai } = periodeBulan(bulan)
@@ -38,6 +42,19 @@ export default function RiwayatPage() {
     }
   }, [uid, dari, sampai])
 
+  // Cleaning Service: area yang dibersihkan ikut tampil di rincian hari
+  useEffect(() => {
+    if (!uid || !cs) return
+    let batal = false
+    setPekerjaan([])
+    ambilLaporanPekerjaan({ dari, sampai, userId: uid })
+      .then((k) => !batal && setPekerjaan(k))
+      .catch((e: Error) => !batal && setError(e.message))
+    return () => {
+      batal = true
+    }
+  }, [uid, cs, dari, sampai])
+
   useEffect(() => {
     const paths = (rows ?? []).flatMap((r) => [r.foto_datang, r.foto_pulang]).filter((p): p is string => !!p)
     if (paths.length) urlFotoBanyak(paths).then((u) => setUrlFoto((lama) => ({ ...lama, ...u })))
@@ -52,7 +69,7 @@ export default function RiwayatPage() {
     <div className="mx-auto min-h-dvh max-w-md px-5 pt-6 pb-10">
       <header className="flex items-center gap-3">
         <Link
-          to="/satpam"
+          to={rumahPeran(profil?.role ?? 'satpam')}
           className="grid size-11 place-items-center rounded-full bg-white text-dinas shadow-halus ring-1 ring-garis hover:bg-kertas"
           aria-label="Kembali ke beranda"
         >
@@ -124,6 +141,7 @@ export default function RiwayatPage() {
           {rows?.map((r) => {
             const s = statusRingkas(r)
             const buka = terbuka === r.id
+            const areaHariIni = pekerjaan.filter((k) => k.absensi_id === r.id)
             return (
               <li key={r.id}>
                 <button
@@ -171,6 +189,18 @@ export default function RiwayatPage() {
                         )
                       })}
                     </div>
+                    {areaHariIni.length > 0 && (
+                      <ul className="angka mt-3 space-y-1 rounded-2xl bg-kertas px-3.5 py-3 text-[13px]" aria-label="Area yang dibersihkan">
+                        {areaHariIni.map((k) => (
+                          <li key={k.id} className="flex justify-between gap-3">
+                            <span className="font-medium">{k.nama_area}</span>
+                            <span className="text-redup">
+                              {formatJam(k.jam_mulai)}–{k.jam_selesai ? formatJam(k.jam_selesai) : 'belum selesai'}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <dl className="mt-3 space-y-1 text-[13px]">
                       {r.jarak_datang != null && (
                         <div className="flex justify-between gap-3">
